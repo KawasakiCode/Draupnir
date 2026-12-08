@@ -1,0 +1,32 @@
+package app.financetracker.di
+
+import app.financetracker.data.LedgerRepository
+import app.financetracker.data.db.AppDatabase
+import app.financetracker.data.prefs.SettingsRepository
+import app.financetracker.ui.accounts.AccountsViewModel
+import app.financetracker.ui.budgets.BudgetsViewModel
+import app.financetracker.ui.home.HomeViewModel
+import app.financetracker.ui.onboarding.OnboardingViewModel
+import app.financetracker.ui.reports.ReportsViewModel
+import app.financetracker.ui.settings.SettingsViewModel
+import app.financetracker.ui.transactions.EditTransactionViewModel
+import app.financetracker.ui.transactions.TransactionsViewModel
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.dsl.viewModel
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
+
+val appModule = module {
+    single { AppDatabase.build(androidContext()) }
+    single { LedgerRepository(get()) }
+    single { SettingsRepository(androidContext()) }
+
+    viewModelOf(::OnboardingViewModel)
+    viewModelOf(::HomeViewModel)
+    viewModelOf(::TransactionsViewModel)
+    viewModel { (id: Long) -> EditTransactionViewModel(id, get(), get()) }
+    viewModelOf(::AccountsViewModel)
+    viewModelOf(::BudgetsViewModel)
+    viewModelOf(::ReportsViewModel)
+    viewModelOf(::SettingsViewModel)
+}
