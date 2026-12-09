@@ -114,6 +114,11 @@ app/src/main/java/app/financetracker/
     └── navigation/  Routes, transitions and the tab bar
 ```
 
+The app icon is generated: `python tools/make_icon.py` (needs Pillow and NumPy) writes the
+launcher icon layers in `app/src/main/res/drawable/` and the 512 × 512 store icon in
+`fastlane/metadata/android/en-US/images/icon.png`, where both F-Droid and Play listings
+can take it from. Change the icon in the script, not in the generated files.
+
 Money is always stored as `Long` minor units (cents). Never use `Float`/`Double` for amounts.
 
 ## License
