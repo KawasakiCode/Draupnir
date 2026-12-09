@@ -13,14 +13,20 @@ A private, offline personal finance tracker for Android.
 - First-run setup: choose your currency and create your first account, optionally with sample data
 - Accounts with live balances and net worth
 - Expenses, income and transfers between accounts
-- Categories with emoji, payee suggestions that remember the last category
+- Your own categories: create, rename, pick any emoji and colour, hide or delete, even mid-entry
+- Every transaction has a name (e.g. "Monster"); known names are suggested and remember their category
 - Transaction list by month, grouped by day, with search
 - Monthly budgets per category, with warning colours and a "safe to spend per day" figure
-- Reports: spending by category (donut) and income vs expenses over 6 months
+- Reports for a month, a year or all time:
+  - spending by category (donut), or by name: same names are added up, with their share of
+    their category and of all spending
+  - tap a category to see the names inside it, or a name to see its total, count, average and
+    transactions
+  - income vs expenses over time
 - Light, dark and Material You themes
 - Currency relabeling (changes the symbol only, never converts amounts)
 
-Planned next: backup/restore and CSV export, app lock, recurring transactions, category management.
+Planned next: backup/restore and CSV export, app lock, recurring transactions.
 
 ## Tech stack
 
