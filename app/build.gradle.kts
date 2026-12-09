@@ -86,6 +86,8 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.biometric.compose)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
