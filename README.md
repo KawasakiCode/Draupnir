@@ -25,8 +25,27 @@ A private, offline personal finance tracker for Android.
   - income vs expenses over time
 - Light, dark and Material You themes
 - Currency relabeling (changes the symbol only, never converts amounts)
+- Encrypted backups:
+  - export to any location the system file picker offers, import on any phone (also from the
+    first-launch screen); import previews the backup and warns before replacing everything
+  - automatic backups to a chosen folder daily, weekly, monthly, every 3 months or yearly,
+    keeping the newest 5
 
-Planned next: backup/restore and CSV export, app lock, recurring transactions.
+Planned next: app lock, recurring transactions, CSV export.
+
+## Backup file format
+
+Backups (`.ftbackup`) are encrypted with a password that is never stored in the file:
+
+```
+"FTBK" | format version (1 byte) | PBKDF2 iterations (4 bytes, big-endian)
+       | salt (16 bytes) | nonce (12 bytes) | AES-256-GCM ciphertext + tag
+```
+
+The key is PBKDF2-HMAC-SHA256(password, salt, iterations), 256 bits. The header is authenticated
+as GCM associated data. The plaintext is gzip-compressed JSON (`BackupFile` in
+[`backup/BackupFormat.kt`](app/src/main/java/app/financetracker/backup/BackupFormat.kt)). Anyone
+with the password can decrypt a backup with standard tools; without it, nobody can.
 
 ## Tech stack
 
