@@ -81,6 +81,7 @@ class SettingsViewModel(
 @Composable
 fun SettingsScreen(
     onOpenAccounts: () -> Unit,
+    onOpenCategories: () -> Unit,
     onDataWiped: () -> Unit,
     vm: SettingsViewModel = koinViewModel(),
 ) {
@@ -102,7 +103,7 @@ fun SettingsScreen(
                 onClick = { pickCurrency = true },
             )
             SettingRow(Icons.Outlined.Palette, "Theme", s.themeMode.label, onClick = { pickTheme = true })
-            SettingRow(Icons.Outlined.Category, "Categories", "Coming soon", enabled = false)
+            SettingRow(Icons.Outlined.Category, "Categories", "Create, rename, recolour or hide categories", onClick = onOpenCategories)
 
             SectionHeader("Data & security")
             SettingRow(Icons.Outlined.Backup, "Backup & restore", "Coming soon: encrypted backup files and CSV export", enabled = false)

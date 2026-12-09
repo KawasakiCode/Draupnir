@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
@@ -62,6 +63,7 @@ import app.financetracker.domain.CategoryKind
 import app.financetracker.domain.Money
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.shortLabel
+import app.financetracker.ui.categories.CategoryDialog
 import app.financetracker.ui.components.SelectorField
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,6 +149,14 @@ class EditTransactionViewModel(
         userPickedCategory = true
     }
 
+    /** Kind of category that fits the current transaction type. */
+    val categoryKind: CategoryKind get() = kind.value
+
+    /** Creates a category from the "+ New" chip and selects it straight away. */
+    fun createCategory(category: CategoryEntity) {
+        viewModelScope.launch { pickCategory(repo.saveCategory(category)) }
+    }
+
     fun updatePayee(text: String) {
         payee = text
         payeeSuggestions = if (text.isBlank()) emptyList() else
@@ -214,6 +224,7 @@ fun EditTransactionScreen(
     val categories by vm.categories.collectAsStateWithLifecycle()
     var showDatePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var creatingCategory by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
 
     LaunchedEffect(Unit) { if (vm.isNew) amountFocus.requestFocus() }
@@ -301,6 +312,11 @@ fun EditTransactionScreen(
                             label = { Text("${c.emoji} ${c.name}", fontSize = 14.sp) },
                         )
                     }
+                    AssistChip(
+                        onClick = { creatingCategory = true },
+                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        label = { Text("New", fontSize = 14.sp) },
+                    )
                 }
             }
 
@@ -342,6 +358,18 @@ fun EditTransactionScreen(
                 Text(if (vm.isNew) "Save" else "Save changes")
             }
         }
+    }
+
+    if (creatingCategory) {
+        CategoryDialog(
+            initial = null,
+            kind = vm.categoryKind,
+            onDismiss = { creatingCategory = false },
+            onSave = {
+                vm.createCategory(it)
+                creatingCategory = false
+            },
+        )
     }
 
     if (showDatePicker) {

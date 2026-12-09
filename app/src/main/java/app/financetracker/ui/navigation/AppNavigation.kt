@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.financetracker.ui.accounts.AccountsScreen
 import app.financetracker.ui.budgets.BudgetsScreen
+import app.financetracker.ui.categories.CategoriesScreen
 import app.financetracker.ui.home.HomeScreen
 import app.financetracker.ui.onboarding.OnboardingScreen
 import app.financetracker.ui.reports.ReportsScreen
@@ -44,6 +45,7 @@ import kotlinx.serialization.Serializable
 @Serializable object ReportsRoute
 @Serializable object SettingsRoute
 @Serializable object AccountsRoute
+@Serializable object CategoriesRoute
 @Serializable data class EditTransactionRoute(val id: Long = 0L)
 
 private data class TopLevelDestination(val route: Any, val label: String, val icon: ImageVector)
@@ -121,12 +123,14 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
             composable<SettingsRoute> {
                 SettingsScreen(
                     onOpenAccounts = { navController.navigate(AccountsRoute) },
+                    onOpenCategories = { navController.navigate(CategoriesRoute) },
                     onDataWiped = {
                         navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
                     },
                 )
             }
             composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
+            composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
             composable<EditTransactionRoute> { entry ->
                 val route = entry.toRoute<EditTransactionRoute>()
                 EditTransactionScreen(id = route.id, onDone = { navController.popBackStack() })

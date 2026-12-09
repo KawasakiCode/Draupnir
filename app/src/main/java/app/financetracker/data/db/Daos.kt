@@ -49,11 +49,33 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE kind = :kind AND archived = 0 ORDER BY sortOrder, name COLLATE NOCASE")
     fun observeByKind(kind: CategoryKind): Flow<List<CategoryEntity>>
 
+    /** Every category of a kind, hidden ones included, for the management screen. */
+    @Query("SELECT * FROM categories WHERE kind = :kind ORDER BY archived, sortOrder, name COLLATE NOCASE")
+    fun observeAllByKind(kind: CategoryKind): Flow<List<CategoryEntity>>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    fun observeById(id: Long): Flow<CategoryEntity?>
+
     @Query("SELECT * FROM categories WHERE archived = 0 ORDER BY kind, sortOrder")
     suspend fun getAll(): List<CategoryEntity>
 
     @Insert
     suspend fun insertAll(categories: List<CategoryEntity>): List<Long>
+
+    @Insert
+    suspend fun insert(category: CategoryEntity): Long
+
+    @Update
+    suspend fun update(category: CategoryEntity)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM categories WHERE kind = :kind")
+    suspend fun maxSortOrder(kind: CategoryKind): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")
+    suspend fun usageCount(id: Long): Int
 
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int

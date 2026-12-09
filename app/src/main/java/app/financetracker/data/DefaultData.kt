@@ -10,9 +10,19 @@ import kotlin.random.Random
 
 object DefaultData {
 
-    private val palette = listOf(
+    /** Category colours, also offered in the category editor. */
+    val palette = listOf(
         0xFF4CAF50, 0xFFFF7043, 0xFF42A5F5, 0xFF8D6E63, 0xFFFFCA28, 0xFFEF5350, 0xFFAB47BC,
         0xFF26C6DA, 0xFF5C6BC0, 0xFF29B6F6, 0xFF9CCC65, 0xFFEC407A, 0xFF78909C,
+    )
+
+    /** Quick picks in the category editor; any emoji can also be typed. */
+    val suggestedEmojis = listOf(
+        "🛒", "🍽️", "☕", "🥤", "🍺", "🍔", "🍕",
+        "🚌", "🚗", "⛽", "🏠", "💡", "📱", "💻",
+        "💊", "🏋️", "🛍️", "👕", "🎬", "🎮",
+        "🎵", "📚", "✈️", "🎁", "🐶", "👶", "🚬",
+        "💼", "💰", "🏦", "🔁", "📦",
     )
 
     private val expense = listOf(

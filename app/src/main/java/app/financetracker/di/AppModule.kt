@@ -5,6 +5,7 @@ import app.financetracker.data.db.AppDatabase
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.ui.accounts.AccountsViewModel
 import app.financetracker.ui.budgets.BudgetsViewModel
+import app.financetracker.ui.categories.CategoriesViewModel
 import app.financetracker.ui.home.HomeViewModel
 import app.financetracker.ui.onboarding.OnboardingViewModel
 import app.financetracker.ui.reports.ReportsViewModel
@@ -29,4 +30,5 @@ val appModule = module {
     viewModelOf(::BudgetsViewModel)
     viewModelOf(::ReportsViewModel)
     viewModelOf(::SettingsViewModel)
+    viewModelOf(::CategoriesViewModel)
 }

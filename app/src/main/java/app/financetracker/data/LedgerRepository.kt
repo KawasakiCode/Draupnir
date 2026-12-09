@@ -61,7 +61,27 @@ class LedgerRepository(private val db: AppDatabase) {
     suspend fun deleteAccount(id: Long) = accounts.deleteById(id)
 
     // ---- Categories ----
+    /** Visible categories, for pickers. */
     fun categories(kind: CategoryKind): Flow<List<CategoryEntity>> = categories.observeByKind(kind)
+
+    /** All categories including hidden ones, for the management screen. */
+    fun allCategories(kind: CategoryKind): Flow<List<CategoryEntity>> = categories.observeAllByKind(kind)
+
+    fun category(id: Long): Flow<CategoryEntity?> = categories.observeById(id)
+
+    /** Inserts (new categories go to the end of the list) or updates; returns the id. */
+    suspend fun saveCategory(category: CategoryEntity): Long =
+        if (category.id == 0L) {
+            categories.insert(category.copy(sortOrder = categories.maxSortOrder(category.kind) + 1))
+        } else {
+            categories.update(category)
+            category.id
+        }
+
+    /** Its transactions are kept but become uncategorised; its budget is removed. */
+    suspend fun deleteCategory(id: Long) = categories.deleteById(id)
+
+    suspend fun categoryUsage(id: Long): Int = categories.usageCount(id)
 
     // ---- Transactions ----
     fun transactions(range: DayRange, query: String = ""): Flow<List<TransactionDetails>> =
