@@ -1,34 +1,23 @@
 package app.financetracker.ui.home
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -44,14 +33,20 @@ import app.financetracker.domain.Money
 import app.financetracker.domain.dayRange
 import app.financetracker.domain.label
 import app.financetracker.ui.components.EmojiBadge
-import app.financetracker.ui.components.EmptyState
-import app.financetracker.ui.components.SectionCard
-import app.financetracker.ui.components.StatColumn
 import app.financetracker.ui.components.StatRow
 import app.financetracker.ui.components.TransactionRow
-import app.financetracker.ui.theme.expenseColor
-import app.financetracker.ui.theme.incomeColor
-import app.financetracker.ui.theme.warningColor
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.EmptyMessage
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.NumericText
+import app.financetracker.ui.design.ProgressBar
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.design.SectionTitle
+import app.financetracker.ui.design.Stat
+import app.financetracker.ui.design.pressable
+import app.financetracker.ui.theme.AppShapes
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -92,10 +87,8 @@ class HomeViewModel(repo: LedgerRepository, settings: SettingsRepository) : View
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onAddTransaction: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenTransactions: () -> Unit,
@@ -104,94 +97,48 @@ fun HomeScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val currency = state.currency
+    val c = AppTheme.colors
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Finance Tracker") },
-                actions = {
-                    // Visible privacy promise: the app is offline by design.
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 16.dp),
-                    ) {
-                        Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                        Text("Offline", style = MaterialTheme.typography.labelLarge)
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddTransaction,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Add") },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAccounts),
-                ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text("Net worth", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            Money.format(state.netWorth, currency),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "${state.accounts.size} account${if (state.accounts.size == 1) "" else "s"} · Tap to manage",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+    AppScreen(title = "Home", largeTitle = true) {
+        item { NetWorthCard(state, onOpenAccounts) }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle(state.month.label(), action = "Details", onAction = onOpenTransactions)
+                StatRow {
+                    Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
+                    Stat("Spent", Money.format(state.totals.expense, currency), c.label, Modifier.weight(1f))
+                    Stat(
+                        "Net",
+                        Money.formatSigned(state.totals.net, currency),
+                        if (state.totals.net >= 0) c.income else c.expense,
+                        Modifier.weight(1f),
+                    )
                 }
             }
+        }
 
-            item {
-                SectionCard(title = state.month.label(), actionLabel = "Details", onAction = onOpenTransactions) {
-                    StatRow {
-                        StatColumn("Income", Money.format(state.totals.income, currency), incomeColor, Modifier.weight(1f))
-                        StatColumn("Expenses", Money.format(state.totals.expense, currency), expenseColor, Modifier.weight(1f))
-                        StatColumn(
-                            "Net",
-                            Money.formatSigned(state.totals.net, currency),
-                            if (state.totals.net >= 0) incomeColor else expenseColor,
-                            Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            item {
-                SectionCard(title = "Budgets", actionLabel = "All budgets", onAction = onOpenBudgets) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Budgets", action = "See All", onAction = onOpenBudgets)
+                Section {
                     if (state.budgets.isEmpty()) {
-                        EmptyState("No budgets yet. Set monthly limits in the Budgets tab.")
+                        EmptyMessage("No budgets yet. Set monthly limits in the Budgets tab.")
                     } else {
-                        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            state.budgets.forEach { BudgetMiniRow(it, currency) }
-                        }
+                        state.budgets.forEach { BudgetMiniRow(it, currency) }
                     }
                 }
             }
+        }
 
-            item {
-                SectionCard(title = "Recent transactions", actionLabel = "See all", onAction = onOpenTransactions) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Recent", action = "See All", onAction = onOpenTransactions)
+                Section(separatorInset = IconRowInset) {
                     if (state.recent.isEmpty()) {
-                        EmptyState("No transactions yet. Tap Add to record your first one.")
+                        EmptyMessage("No transactions yet. Tap + to record your first one.")
                     } else {
-                        Column(Modifier.padding(bottom = 8.dp)) {
-                            state.recent.forEach { item ->
-                                TransactionRow(item, currency) { onOpenTransaction(item.tx.id) }
-                            }
-                        }
+                        state.recent.forEach { item -> TransactionRow(item, currency) { onOpenTransaction(item.tx.id) } }
                     }
                 }
             }
@@ -199,38 +146,60 @@ fun HomeScreen(
     }
 }
 
+/** The hero: net worth on a colourful card, the one bold colour on the screen. */
+@Composable
+private fun NetWorthCard(state: HomeState, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(AppShapes.card)
+            .background(Brush.linearGradient(c.hero))
+            .pressable(onClick = onClick)
+            .padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Net worth", style = AppTheme.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
+            Icon(Icons.Rounded.WifiOff, contentDescription = "Offline", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(end = 4.dp))
+        }
+        NumericText(Money.format(state.netWorth, state.currency), AppTheme.type.hero, Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Text(
+                "${state.accounts.size} account${if (state.accounts.size == 1) "" else "s"}",
+                style = AppTheme.type.subheadline,
+                color = Color.White.copy(alpha = 0.85f),
+            )
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Color.White.copy(alpha = 0.85f))
+        }
+    }
+}
+
 @Composable
 private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
+    val c = AppTheme.colors
     val color = when {
-        b.fraction >= 1f -> expenseColor
-        b.fraction >= 0.8f -> warningColor
-        else -> MaterialTheme.colorScheme.primary
+        b.fraction >= 1f -> c.expense
+        b.fraction >= 0.8f -> c.warning
+        else -> c.accent
     }
     val daysLeft = YearMonth.now().atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EmojiBadge(b.emoji, androidx.compose.ui.graphics.Color(b.color), size = 28)
-            Text(b.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            EmojiBadge(b.emoji, Color(b.color), size = 30)
+            Text(b.name, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(start = 12.dp).weight(1f))
             Text(
-                "${Money.format(b.spent, currency)} / ${Money.format(b.limit, currency)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                "${Money.format(b.spent, currency)} of ${Money.format(b.limit, currency)}",
+                style = AppTheme.type.footnote.tabular(),
+                color = c.secondaryLabel,
             )
         }
-        LinearProgressIndicator(
-            progress = { b.fraction.coerceIn(0f, 1f) },
-            color = color,
-            strokeCap = StrokeCap.Round,
-            modifier = Modifier.fillMaxWidth().height(8.dp),
+        ProgressBar(b.fraction, color)
+        Text(
+            if (b.fraction >= 1f) "Over by ${Money.format(-b.remaining, currency)}"
+            else "${Money.format(b.remaining, currency)} left · $daysLeft days to go",
+            style = AppTheme.type.footnote,
+            color = if (b.fraction >= 1f) c.expense else c.secondaryLabel,
         )
-        if (b.fraction >= 1f) {
-            Text("Over by ${Money.format(-b.remaining, currency)}", style = MaterialTheme.typography.labelSmall, color = expenseColor)
-        } else {
-            Text(
-                "${Money.format(b.remaining, currency)} left · $daysLeft days to go",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

@@ -1,36 +1,21 @@
 package app.financetracker.ui.reports
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,9 +27,17 @@ import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.Money
 import app.financetracker.domain.Period
 import app.financetracker.ui.components.EmojiBadge
-import app.financetracker.ui.components.EmptyState
 import app.financetracker.ui.components.PeriodSwitcher
 import app.financetracker.ui.components.TransactionRow
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.EmptyMessage
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.NumericText
+import app.financetracker.ui.design.ProgressBar
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.theme.AppShapes
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -126,7 +119,6 @@ class CategoryDetailViewModel(
     fun setPeriod(p: Period) { period.value = p }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategoryDetailScreen(
     categoryId: Long,
@@ -139,60 +131,52 @@ fun CategoryDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val currency = state.currency
     val color = Color(state.color)
+    val c = AppTheme.colors
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("${state.emoji}  ${state.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { PeriodSwitcher(state.period, vm::setPeriod, Modifier.padding(top = 4.dp)) }
-            item {
-                SummaryCard {
-                    Text("Spent on ${state.name}", style = MaterialTheme.typography.labelLarge)
-                    Text(Money.format(state.total, currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    ShareBar(
-                        label = "of all spending (${Money.format(state.allExpenses, currency)})",
-                        part = state.total,
-                        whole = state.allExpenses,
-                        color = color,
-                    )
+    AppScreen(title = state.name, onBack = onBack) {
+        item { PeriodSwitcher(state.period, vm::setPeriod) }
+        item {
+            SummaryCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EmojiBadge(state.emoji, color, size = 36)
+                    Text("Spent on ${state.name}", style = AppTheme.type.subheadline, color = c.secondaryLabel, modifier = Modifier.padding(start = 12.dp))
                 }
+                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label)
+                ShareBar("of all spending (${Money.format(state.allExpenses, currency)})", state.total, state.allExpenses, color)
             }
-            item { SectionTitle("By name") }
-            if (state.names.isEmpty()) item { EmptyState("Nothing spent here in this period.") }
-            items(state.names, key = { "n-" + it.name.lowercase() }) { n ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenName(n.name, vm.categoryId, state.period) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(displayName(n.name), style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "${n.count}× · ${percent(n.total, state.total)} of ${state.name}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+        }
+        item {
+            Section(header = "By name") {
+                if (state.names.isEmpty()) EmptyMessage("Nothing spent here in this period.")
+                state.names.forEach { n ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenName(n.name, vm.categoryId, state.period) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(displayName(n.name), style = AppTheme.type.body, color = c.label)
+                                Text(
+                                    "${n.count}× · ${percent(n.total, state.total)} of ${state.name}",
+                                    style = AppTheme.type.footnote,
+                                    color = c.secondaryLabel,
+                                )
+                            }
+                            Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
                         }
-                        Text(Money.format(n.total, currency), fontWeight = FontWeight.SemiBold)
+                        ProgressBar(share(n.total, state.total), color, height = 4.dp)
                     }
-                    Bar(share(n.total, state.total), color)
                 }
             }
-            if (state.transactions.isNotEmpty()) item { SectionTitle("Transactions") }
-            items(state.transactions, key = { "t-" + it.tx.id }) { t ->
-                TransactionRow(t, currency) { onOpenTransaction(t.tx.id) }
+        }
+        if (state.transactions.isNotEmpty()) {
+            item {
+                Section(header = "Transactions", separatorInset = IconRowInset) {
+                    state.transactions.forEach { t -> TransactionRow(t, currency) { onOpenTransaction(t.tx.id) } }
+                }
             }
         }
     }
@@ -253,7 +237,6 @@ class NameDetailViewModel(
     fun setPeriod(p: Period) { period.value = p }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NameDetailScreen(
     name: String,
@@ -266,54 +249,37 @@ fun NameDetailScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val currency = state.currency
     val color = Color(state.color)
+    val c = AppTheme.colors
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(displayName(name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            )
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { PeriodSwitcher(state.period, vm::setPeriod, Modifier.padding(top = 4.dp)) }
-            item {
-                SummaryCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        EmojiBadge(state.emoji, color, size = 36)
-                        Text(
-                            "${displayName(name)} in ${state.categoryName}",
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(start = 10.dp),
-                        )
-                    }
-                    Text(Money.format(state.total, currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+    AppScreen(title = displayName(name), onBack = onBack) {
+        item { PeriodSwitcher(state.period, vm::setPeriod) }
+        item {
+            SummaryCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EmojiBadge(state.emoji, color, size = 36)
                     Text(
-                        if (state.count == 0) "No purchases in this period"
-                        else "${state.count} purchase${if (state.count == 1) "" else "s"} · average ${Money.format(state.average, currency)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    ShareBar(
-                        label = "of ${state.categoryName} (${Money.format(state.categoryTotal, currency)})",
-                        part = state.total,
-                        whole = state.categoryTotal,
-                        color = color,
-                    )
-                    ShareBar(
-                        label = "of all spending (${Money.format(state.allExpenses, currency)})",
-                        part = state.total,
-                        whole = state.allExpenses,
-                        color = MaterialTheme.colorScheme.primary,
+                        "${displayName(name)} in ${state.categoryName}",
+                        style = AppTheme.type.subheadline,
+                        color = c.secondaryLabel,
+                        modifier = Modifier.padding(start = 12.dp),
                     )
                 }
+                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label)
+                Text(
+                    if (state.count == 0) "No purchases in this period"
+                    else "${state.count} purchase${if (state.count == 1) "" else "s"} · average ${Money.format(state.average, currency)}",
+                    style = AppTheme.type.subheadline,
+                    color = c.secondaryLabel,
+                )
+                ShareBar("of ${state.categoryName} (${Money.format(state.categoryTotal, currency)})", state.total, state.categoryTotal, color)
+                ShareBar("of all spending (${Money.format(state.allExpenses, currency)})", state.total, state.allExpenses, c.accent)
             }
-            if (state.transactions.isNotEmpty()) item { SectionTitle("Transactions") }
-            items(state.transactions, key = { it.tx.id }) { t ->
-                TransactionRow(t, currency) { onOpenTransaction(t.tx.id) }
+        }
+        if (state.transactions.isNotEmpty()) {
+            item {
+                Section(header = "Transactions", separatorInset = IconRowInset) {
+                    state.transactions.forEach { t -> TransactionRow(t, currency) { onOpenTransaction(t.tx.id) } }
+                }
             }
         }
     }
@@ -324,43 +290,22 @@ fun NameDetailScreen(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun SummaryCard(content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-    }
+private fun SummaryCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(AppShapes.card).background(AppTheme.colors.surface).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
 }
 
 /** "41% of Beverages (€60.00)" with a bar underneath. */
 @Composable
 private fun ShareBar(label: String, part: Long, whole: Long, color: Color) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(percent(part, whole), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp, bottom = 2.dp))
+            Text(percent(part, whole), style = AppTheme.type.title3.tabular(), color = AppTheme.colors.label)
+            Text(label, style = AppTheme.type.subheadline, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 8.dp, bottom = 1.dp))
         }
-        Bar(share(part, whole), color)
+        ProgressBar(share(part, whole), color)
     }
-}
-
-@Composable
-internal fun Bar(fraction: Float, color: Color) {
-    LinearProgressIndicator(
-        progress = { fraction.coerceIn(0f, 1f) },
-        color = color,
-        strokeCap = StrokeCap.Round,
-        drawStopIndicator = {},
-        modifier = Modifier.fillMaxWidth().height(6.dp),
-    )
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
 }

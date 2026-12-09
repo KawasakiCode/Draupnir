@@ -1,39 +1,30 @@
 package app.financetracker.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,87 +46,105 @@ import app.financetracker.domain.Period
 import app.financetracker.domain.PeriodKind
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.label
-import app.financetracker.ui.theme.expenseColor
-import app.financetracker.ui.theme.incomeColor
+import app.financetracker.ui.design.SegmentedControl
+import app.financetracker.ui.design.pressable
+import app.financetracker.ui.theme.AppShapes
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.Motion
+import app.financetracker.ui.theme.tabular
 import java.time.YearMonth
-import java.util.Currency
-import java.util.Locale
 
+/** Month title between previous and next buttons; the title slides in the direction of travel. */
 @Composable
 fun MonthSwitcher(month: YearMonth, onMonthChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onMonthChange(month.minusMonths(1)) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
-        }
-        Text(
-            text = month.label(),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(
-            onClick = { onMonthChange(month.plusMonths(1)) },
-            enabled = month < YearMonth.now(),
-        ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
-        }
-    }
+    Stepper(
+        label = month.label(),
+        canGoBack = true,
+        canGoForward = month < YearMonth.now(),
+        onBack = { onMonthChange(month.minusMonths(1)) },
+        onForward = { onMonthChange(month.plusMonths(1)) },
+        modifier = modifier,
+    )
 }
 
-/** Month / Year / All time selector with previous and next arrows. */
+/** Month / Year / All time, plus previous and next. */
 @Composable
 fun PeriodSwitcher(period: Period, onChange: (Period) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val kinds = PeriodKind.entries
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            kinds.forEachIndexed { i, k ->
-                SegmentedButton(
-                    selected = period.kind == k,
-                    onClick = { onChange(period.copy(kind = k)) },
-                    shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
-                    icon = {},
-                ) { Text(k.label, maxLines = 1) }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { onChange(period.previous()) }, enabled = period.canGoBack) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous")
-            }
-            Text(
-                text = period.label,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { onChange(period.next()) }, enabled = period.canGoForward) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next")
-            }
-        }
+        SegmentedControl(kinds.map { it.label }, kinds.indexOf(period.kind), { onChange(period.copy(kind = kinds[it])) })
+        Stepper(
+            label = period.label,
+            canGoBack = period.canGoBack,
+            canGoForward = period.canGoForward,
+            onBack = { onChange(period.previous()) },
+            onForward = { onChange(period.next()) },
+        )
     }
 }
 
-/** Round coloured badge with an emoji, used for categories and accounts. */
+@Composable
+private fun Stepper(
+    label: String,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var forward by remember { mutableStateOf(true) }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        StepButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous", canGoBack) { forward = false; onBack() }
+        AnimatedContent(
+            targetState = label,
+            transitionSpec = {
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally(Motion.smooth()) { it / 3 * dir } + fadeIn(Motion.fade()))
+                    .togetherWith(slideOutHorizontally(Motion.smooth()) { -it / 3 * dir } + fadeOut(Motion.fade()))
+            },
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center,
+            label = "period",
+        ) { text ->
+            Text(text, style = AppTheme.type.headline, color = AppTheme.colors.label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+        StepButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next", canGoForward) { forward = true; onForward() }
+    }
+}
+
+@Composable
+private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    Box(
+        Modifier
+            .size(36.dp)
+            .alpha(if (enabled) 1f else 0.35f)
+            .clip(CircleShape)
+            .background(c.secondaryFill)
+            .pressable(enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, tint = c.label, modifier = Modifier.size(24.dp))
+    }
+}
+
+/** Round tinted badge with an emoji, for categories and accounts. */
 @Composable
 fun EmojiBadge(emoji: String, color: Color, size: Int = 40) {
     Box(
-        modifier = Modifier.size(size.dp).background(color.copy(alpha = 0.22f), CircleShape),
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(color.copy(alpha = if (AppTheme.colors.isDark) 0.3f else 0.18f)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(emoji, fontSize = (size * 0.45f).sp)
+        Text(emoji, fontSize = (size * 0.48f).sp)
     }
 }
 
+/** Income in green; spending stays in the normal text colour, as in Apple Wallet. */
 @Composable
 fun signedAmountColor(type: TransactionType): Color = when (type) {
-    TransactionType.INCOME -> incomeColor
-    TransactionType.EXPENSE -> expenseColor
-    TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurfaceVariant
+    TransactionType.INCOME -> AppTheme.colors.income
+    TransactionType.EXPENSE -> AppTheme.colors.label
+    TransactionType.TRANSFER -> AppTheme.colors.secondaryLabel
 }
 
 fun signedAmountText(amount: Long, type: TransactionType, currency: String): String = when (type) {
@@ -143,9 +153,11 @@ fun signedAmountText(amount: Long, type: TransactionType, currency: String): Str
     TransactionType.TRANSFER -> Money.format(amount, currency)
 }
 
+/** One transaction as a row inside a Section. */
 @Composable
 fun TransactionRow(item: TransactionDetails, currency: String, onClick: () -> Unit) {
     val tx = item.tx
+    val c = AppTheme.colors
     val title = when {
         tx.payee.isNotBlank() -> tx.payee
         tx.type == TransactionType.TRANSFER -> "Transfer"
@@ -155,175 +167,42 @@ fun TransactionRow(item: TransactionDetails, currency: String, onClick: () -> Un
         TransactionType.TRANSFER -> "${item.accountName} → ${item.toAccountName ?: "?"}"
         else -> listOfNotNull(item.categoryName, item.accountName).joinToString(" · ")
     }
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = {
-            if (tx.type == TransactionType.TRANSFER) {
-                EmojiBadge("🔄", MaterialTheme.colorScheme.secondary)
-            } else {
-                EmojiBadge(item.categoryEmoji ?: "❓", Color(item.categoryColor ?: 0xFF9E9E9E))
-            }
-        },
-        headlineContent = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = {
-            Text(
-                signedAmountText(tx.amount, tx.type, currency),
-                color = signedAmountColor(tx.type),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-        },
-    )
-}
-
-/** Card with a title row and optional action, used to build dashboard sections. */
-@Composable
-fun SectionCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-            if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) { Text(actionLabel) }
-            }
-        }
-        content()
-    }
-}
-
-@Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = modifier.fillMaxWidth().padding(24.dp),
-    )
-}
-
-/** Label + value pair stacked vertically, e.g. "Income / €2,850.00". */
-@Composable
-fun StatColumn(label: String, value: String, color: Color, modifier: Modifier = Modifier, valueStyle: TextStyle = MaterialTheme.typography.titleMedium) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.Start) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = valueStyle, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
-}
-
-/** A read-only text field that opens a dropdown of options when tapped. */
-@Composable
-fun <T> SelectorField(
-    label: String,
-    selectedText: String,
-    options: List<T>,
-    optionText: (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        OutlinedTextField(
-            value = selectedText,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        // Transparent overlay so a tap anywhere on the field opens the menu.
-        Box(Modifier.matchParentSize().clickable { expanded = true })
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionText(option)) },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-private data class CurrencyOption(val code: String, val name: String, val symbol: String)
-
-private val allCurrencies: List<CurrencyOption> by lazy {
-    val locale = Locale.getDefault()
-    Currency.getAvailableCurrencies()
-        .map { CurrencyOption(it.currencyCode, it.getDisplayName(locale), it.getSymbol(locale)) }
-        .sortedBy { it.name.lowercase(locale) }
-}
-
-private val popularCodes = listOf("EUR", "USD", "GBP", "TRY", "CHF", "JPY", "CAD", "AUD", "PLN", "SEK", "INR", "BRL")
-
-@Composable
-fun CurrencyPickerDialog(
-    selected: String,
-    onPick: (String) -> Unit,
-    onDismiss: () -> Unit,
-    title: String = "Choose currency",
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered = remember(query) {
-        val q = query.trim()
-        if (q.isEmpty()) {
-            val popular = popularCodes.mapNotNull { c -> allCurrencies.firstOrNull { it.code == c } }
-            popular + allCurrencies.filterNot { it.code in popularCodes }
-        } else {
-            allCurrencies.filter { it.code.contains(q, true) || it.name.contains(q, true) }
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    leadingIcon = { Icon(Icons.Filled.Search, null) },
-                    placeholder = { Text("Search") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
-                    items(filtered, key = { it.code }) { c ->
-                        ListItem(
-                            modifier = Modifier.clickable { onPick(c.code) },
-                            colors = ListItemDefaults.colors(
-                                containerColor = if (c.code == selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                            ),
-                            headlineContent = { Text(c.name) },
-                            supportingContent = { Text(c.code) },
-                            trailingContent = { Text(c.symbol, style = MaterialTheme.typography.titleMedium) },
-                        )
-                        HorizontalDivider()
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-/** Horizontal layout helper for evenly spaced stats. */
-@Composable
-fun StatRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (tx.type == TransactionType.TRANSFER) {
+            EmojiBadge("🔄", c.secondaryLabel)
+        } else {
+            EmojiBadge(item.categoryEmoji ?: "❓", Color(item.categoryColor ?: 0xFF8E8E93))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppTheme.type.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(
+            signedAmountText(tx.amount, tx.type, currency),
+            style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(),
+            color = signedAmountColor(tx.type),
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}
+
+/** Evenly spaced stats inside a card. */
+@Composable
+fun StatRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(AppShapes.card)
+            .background(AppTheme.colors.surface)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )

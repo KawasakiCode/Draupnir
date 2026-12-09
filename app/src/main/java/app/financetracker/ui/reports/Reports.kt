@@ -1,33 +1,29 @@
 package app.financetracker.ui.reports
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -52,13 +48,21 @@ import app.financetracker.domain.PeriodKind
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.shortLabel
 import app.financetracker.ui.components.EmojiBadge
-import app.financetracker.ui.components.EmptyState
 import app.financetracker.ui.components.PeriodSwitcher
-import app.financetracker.ui.components.SectionCard
-import app.financetracker.ui.components.StatColumn
 import app.financetracker.ui.components.StatRow
-import app.financetracker.ui.theme.expenseColor
-import app.financetracker.ui.theme.incomeColor
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.EmptyMessage
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.NumericText
+import app.financetracker.ui.design.ProgressBar
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.design.SectionTitle
+import app.financetracker.ui.design.SegmentedControl
+import app.financetracker.ui.design.Stat
+import app.financetracker.ui.theme.AppShapes
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.Motion
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,7 +74,6 @@ import kotlinx.coroutines.flow.stateIn
 import org.koin.compose.viewmodel.koinViewModel
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 
 data class MonthBar(val month: YearMonth, val income: Long, val expense: Long)
 
@@ -135,7 +138,6 @@ class ReportsViewModel(repo: LedgerRepository, settings: SettingsRepository) : V
     fun setGroupBy(g: GroupBy) { groupBy.value = g }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportsScreen(
     onOpenCategory: (categoryId: Long, period: Period) -> Unit,
@@ -144,102 +146,95 @@ fun ReportsScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val currency = state.currency
+    val c = AppTheme.colors
+    // Charts draw themselves in whenever the period changes.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(state.period) {
+        reveal.snapTo(0f)
+        reveal.animateTo(1f, Motion.smooth())
+    }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Reports") }) }) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item { PeriodSwitcher(state.period, vm::setPeriod, Modifier.padding(top = 4.dp)) }
+    AppScreen(title = "Reports", largeTitle = true) {
+        item { PeriodSwitcher(state.period, vm::setPeriod) }
+        item {
+            StatRow {
+                Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
+                Stat("Spent", Money.format(state.totals.expense, currency), c.label, Modifier.weight(1f))
+                val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
+                Stat(
+                    "Saved",
+                    if (state.totals.income > 0) "$rate%" else "–",
+                    if (rate >= 0) c.income else c.expense,
+                    Modifier.weight(1f),
+                )
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionTitle("Spending")
+                val groups = GroupBy.entries
+                SegmentedControl(groups.map { "By ${it.label.lowercase()}" }, groups.indexOf(state.groupBy), { vm.setGroupBy(groups[it]) })
+            }
+        }
+        if (state.spending.isEmpty()) {
+            item { Section { EmptyMessage("No expenses in this period.") } }
+        } else if (state.groupBy == GroupBy.CATEGORY) {
             item {
-                SectionCard(title = "Summary") {
-                    StatRow {
-                        StatColumn("Income", Money.format(state.totals.income, currency), incomeColor, Modifier.weight(1f))
-                        StatColumn("Expenses", Money.format(state.totals.expense, currency), expenseColor, Modifier.weight(1f))
-                        val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
-                        StatColumn(
-                            "Saved",
-                            if (state.totals.income > 0) "$rate%" else "–",
-                            if (rate >= 0) incomeColor else expenseColor,
-                            Modifier.weight(1f),
-                        )
+                Box(
+                    Modifier.fillMaxWidth().clip(AppShapes.card).background(c.surface).padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Donut(state.spending, reveal.value, Modifier.size(210.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Spent", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                        NumericText(Money.format(state.totalSpent, currency), AppTheme.type.title2.tabular(), c.label)
                     }
                 }
             }
             item {
-                SectionCard(title = "Spending") {
-                    val groups = GroupBy.entries
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                        groups.forEachIndexed { i, g ->
-                            SegmentedButton(
-                                selected = state.groupBy == g,
-                                onClick = { vm.setGroupBy(g) },
-                                shape = SegmentedButtonDefaults.itemShape(i, groups.size),
-                            ) { Text("By ${g.label.lowercase()}") }
-                        }
+                Section(separatorInset = IconRowInset) {
+                    state.spending.forEach { s ->
+                        CategoryLegendRow(s, state.totalSpent, currency) { onOpenCategory(s.categoryId ?: UNCATEGORISED, state.period) }
                     }
-                    if (state.spending.isEmpty()) {
-                        EmptyState("No expenses in this period.")
-                    } else if (state.groupBy == GroupBy.CATEGORY) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                Donut(state.spending, Modifier.size(200.dp))
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Spent", style = MaterialTheme.typography.labelMedium)
-                                    Text(
-                                        Money.format(state.totalSpent, currency),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                            state.spending.forEach { s ->
-                                CategoryLegendRow(s, state.totalSpent, currency) {
-                                    onOpenCategory(s.categoryId ?: UNCATEGORISED, state.period)
-                                }
-                            }
-                        }
-                    } else {
-                        Text(
-                            "Same names are added up. Tap one to see its share of its category.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-                        )
-                        Column(Modifier.padding(vertical = 8.dp)) {
-                            state.names.forEach { n ->
-                                NameRow(n, state.categoryTotals[n.categoryId] ?: 0, state.totalSpent, currency) {
-                                    onOpenName(n.name, n.categoryId ?: UNCATEGORISED, state.period)
-                                }
-                            }
+                }
+            }
+        } else {
+            item {
+                Section(separatorInset = IconRowInset, footer = "Same names are added up. Tap one to see its share of its category.") {
+                    state.names.forEach { n ->
+                        NameRow(n, state.categoryTotals[n.categoryId] ?: 0, state.totalSpent, currency) {
+                            onOpenName(n.name, n.categoryId ?: UNCATEGORISED, state.period)
                         }
                     }
                 }
             }
-            item {
-                val trendTitle = when (state.period.kind) {
-                    PeriodKind.MONTH -> "Income vs expenses, 6 months"
-                    PeriodKind.YEAR -> "Income vs expenses, ${state.period.anchor.year}"
-                    PeriodKind.ALL -> "Income vs expenses, last 12 months"
-                }
-                SectionCard(title = trendTitle) {
-                    Column(Modifier.padding(16.dp)) {
-                        TrendBars(state.trend, Modifier.fillMaxWidth().height(160.dp))
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                            state.trend.forEach {
-                                Text(
-                                    it.month.shortLabel(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+        }
+        item {
+            val trendTitle = when (state.period.kind) {
+                PeriodKind.MONTH -> "Last 6 months"
+                PeriodKind.YEAR -> "${state.period.anchor.year}"
+                PeriodKind.ALL -> "Last 12 months"
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionTitle("Income and spending")
+                Column(Modifier.fillMaxWidth().clip(AppShapes.card).background(c.surface).padding(18.dp)) {
+                    Text(trendTitle, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(bottom = 12.dp))
+                    TrendBars(state.trend, reveal.value, Modifier.fillMaxWidth().height(170.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        state.trend.forEach {
+                            Text(
+                                it.month.shortLabel(),
+                                style = AppTheme.type.caption2,
+                                color = c.secondaryLabel,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
                         }
-                        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            LegendDot(incomeColor, "Income")
-                            LegendDot(expenseColor, "Expenses")
-                        }
+                    }
+                    Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        LegendDot(c.income, "Income")
+                        LegendDot(c.expense, "Spending")
                     }
                 }
             }
@@ -248,27 +243,31 @@ fun ReportsScreen(
 }
 
 @Composable
-private fun Donut(slices: List<CategorySpend>, modifier: Modifier) {
+private fun Donut(slices: List<CategorySpend>, reveal: Float, modifier: Modifier) {
     val total = slices.sumOf { it.total }.toFloat().coerceAtLeast(1f)
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val track = AppTheme.colors.fill
     Canvas(modifier) {
-        val stroke = 28.dp.toPx()
+        val stroke = 26.dp.toPx()
         val inset = stroke / 2
         val arcSize = Size(size.width - stroke, size.height - stroke)
         drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
         var start = -90f
-        val gap = if (slices.size > 1) 1.5f else 0f
+        // Flat ends with a hairline gap between slices, as in Apple's charts.
+        val gap = if (slices.size > 1) 1.6f else 0f
         slices.forEach { s ->
-            val sweep = s.total / total * 360f
-            drawArc(
-                color = Color(s.color ?: 0xFF9E9E9E),
-                startAngle = start + gap / 2,
-                sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = arcSize,
-                style = Stroke(stroke),
-            )
+            val sweep = s.total / total * 360f * reveal
+            val drawn = sweep - gap
+            if (drawn > 0.1f) {
+                drawArc(
+                    color = Color(s.color ?: 0xFF8E8E93),
+                    startAngle = start + gap / 2,
+                    sweepAngle = drawn,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Butt),
+                )
+            }
             start += sweep
         }
     }
@@ -277,72 +276,71 @@ private fun Donut(slices: List<CategorySpend>, modifier: Modifier) {
 /** One name in the "By name" list: total, count, share of its category and of all spending. */
 @Composable
 private fun NameRow(n: NameSpend, categoryTotal: Long, allTotal: Long, currency: String, onClick: () -> Unit) {
-    val color = Color(n.color ?: 0xFF9E9E9E)
+    val c = AppTheme.colors
+    val color = Color(n.color ?: 0xFF8E8E93)
     Column(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EmojiBadge(n.emoji ?: "❓", color, size = 30)
-            Column(Modifier.padding(start = 10.dp).weight(1f)) {
-                Text(displayName(n.name), style = MaterialTheme.typography.bodyLarge)
+            EmojiBadge(n.emoji ?: "❓", color, size = 32)
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                Text(displayName(n.name), style = AppTheme.type.body, color = c.label)
                 Text(
                     "${n.count}× · ${percent(n.total, categoryTotal)} of ${n.categoryName ?: "Uncategorised"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = AppTheme.type.footnote,
+                    color = c.secondaryLabel,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(Money.format(n.total, currency), fontWeight = FontWeight.SemiBold)
-                Text(
-                    "${percent(n.total, allTotal)} of all",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
+                Text("${percent(n.total, allTotal)} of all", style = AppTheme.type.footnote, color = c.secondaryLabel)
             }
         }
-        Box(Modifier.padding(start = 40.dp)) { Bar(share(n.total, allTotal), color) }
+        Box(Modifier.padding(start = 46.dp)) { ProgressBar(share(n.total, allTotal), color, height = 4.dp) }
     }
 }
 
 @Composable
 private fun CategoryLegendRow(s: CategorySpend, total: Long, currency: String, onClick: () -> Unit) {
-    val fraction = if (total > 0) s.total.toFloat() / total else 0f
-    val color = Color(s.color ?: 0xFF9E9E9E)
-    Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val c = AppTheme.colors
+    val color = Color(s.color ?: 0xFF8E8E93)
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            EmojiBadge(s.emoji ?: "❓", color, size = 30)
-            Text(s.name ?: "Uncategorised", modifier = Modifier.padding(start = 10.dp).weight(1f))
-            Text("${(fraction * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(end = 12.dp))
-            Text(Money.format(s.total, currency), fontWeight = FontWeight.SemiBold)
+            EmojiBadge(s.emoji ?: "❓", color, size = 32)
+            Text(s.name ?: "Uncategorised", style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(start = 14.dp).weight(1f))
+            Text(percent(s.total, total), style = AppTheme.type.subheadline.tabular(), color = c.secondaryLabel, modifier = Modifier.padding(end = 10.dp))
+            Text(Money.format(s.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.padding(start = 2.dp).size(22.dp))
         }
-        LinearProgressIndicator(
-            progress = { fraction },
-            color = color,
-            strokeCap = StrokeCap.Round,
-            modifier = Modifier.fillMaxWidth().padding(start = 40.dp).height(4.dp),
-        )
+        Box(Modifier.padding(start = 46.dp)) { ProgressBar(share(s.total, total), color, height = 4.dp) }
     }
 }
 
 @Composable
-private fun TrendBars(bars: List<MonthBar>, modifier: Modifier) {
-    val incomeC = incomeColor
-    val expenseC = expenseColor
-    val grid = MaterialTheme.colorScheme.outlineVariant
+private fun TrendBars(bars: List<MonthBar>, reveal: Float, modifier: Modifier) {
+    val incomeC = AppTheme.colors.income
+    val expenseC = AppTheme.colors.expense
+    val grid = AppTheme.colors.separator
     Canvas(modifier) {
         if (bars.isEmpty()) return@Canvas
         val max = bars.maxOf { maxOf(it.income, it.expense) }.toFloat().coerceAtLeast(1f)
         val slot = size.width / bars.size
-        val barW = (slot * 0.28f).coerceAtMost(18.dp.toPx())
-        val radius = CornerRadius(4.dp.toPx())
-        drawLine(grid, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+        val barW = (slot * 0.26f).coerceAtMost(14.dp.toPx())
+        val radius = CornerRadius(barW / 2)
+        for (i in 0..3) {
+            val y = size.height * i / 3f
+            drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f)
+        }
         bars.forEachIndexed { i, b ->
             val cx = slot * i + slot / 2
-            val hi = b.income / max * size.height
-            val he = b.expense / max * size.height
-            drawRoundRect(incomeC, Offset(cx - barW - 2.dp.toPx(), size.height - hi), Size(barW, hi), radius)
-            drawRoundRect(expenseC, Offset(cx + 2.dp.toPx(), size.height - he), Size(barW, he), radius)
+            val hi = b.income / max * size.height * reveal
+            val he = b.expense / max * size.height * reveal
+            if (hi > 0) drawRoundRect(incomeC, Offset(cx - barW - 1.5.dp.toPx(), size.height - hi), Size(barW, hi), radius)
+            if (he > 0) drawRoundRect(expenseC, Offset(cx + 1.5.dp.toPx(), size.height - he), Size(barW, he), radius)
         }
     }
 }
@@ -350,7 +348,7 @@ private fun TrendBars(bars: List<MonthBar>, modifier: Modifier) {
 @Composable
 private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(color, CircleShape))
-        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Text(label, style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 6.dp))
     }
 }

@@ -5,52 +5,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -64,7 +40,23 @@ import app.financetracker.domain.Money
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.shortLabel
 import app.financetracker.ui.categories.CategoryDialog
-import app.financetracker.ui.components.SelectorField
+import app.financetracker.ui.design.ActionRow
+import app.financetracker.ui.design.ActionStyle
+import app.financetracker.ui.design.AlertAction
+import app.financetracker.ui.design.AppAlert
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.AppTextField
+import app.financetracker.ui.design.BarButton
+import app.financetracker.ui.design.Chip
+import app.financetracker.ui.design.DatePickerSheet
+import app.financetracker.ui.design.FieldRow
+import app.financetracker.ui.design.OptionSheet
+import app.financetracker.ui.design.PickerRow
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.design.SectionLabel
+import app.financetracker.ui.design.SegmentedControl
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -76,7 +68,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditTransactionViewModel(
@@ -213,7 +204,9 @@ class EditTransactionViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private enum class AccountPick { FROM, TO }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditTransactionScreen(
     id: Long,
@@ -225,141 +218,142 @@ fun EditTransactionScreen(
     var showDatePicker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var creatingCategory by remember { mutableStateOf(false) }
+    var pickingAccount by remember { mutableStateOf<AccountPick?>(null) }
     val amountFocus = remember { FocusRequester() }
+    val c = AppTheme.colors
+    val accountLabel = { a: AccountEntity -> "${a.type.emoji}  ${a.name}" }
 
     LaunchedEffect(Unit) { if (vm.isNew) amountFocus.requestFocus() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (vm.isNew) "New transaction" else "Edit transaction") },
-                navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    if (!vm.isNew) {
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete") }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+    AppScreen(
+        title = if (vm.isNew) "New Transaction" else "Transaction",
+        leading = if (vm.isNew) ({ BarButton("Cancel", onDone) }) else null,
+        onBack = if (vm.isNew) null else onDone,
+        actions = { BarButton("Save", { vm.save(onDone) }, prominent = true) },
+    ) {
+        item {
             val types = TransactionType.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                types.forEachIndexed { index, t ->
-                    SegmentedButton(
-                        selected = vm.type == t,
-                        onClick = { vm.changeType(t) },
-                        shape = SegmentedButtonDefaults.itemShape(index, types.size),
-                    ) {
-                        Text(t.name.lowercase().replaceFirstChar { it.uppercase() })
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = vm.amountText,
-                onValueChange = { vm.amountText = it },
-                label = { Text("Amount") },
-                prefix = { Text(Money.symbol(vm.currency) + " ") },
-                textStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(amountFocus),
+            SegmentedControl(
+                types.map { it.name.lowercase().replaceFirstChar { ch -> ch.uppercase() } },
+                types.indexOf(vm.type),
+                { vm.changeType(types[it]) },
             )
+        }
 
-            SelectorField(
-                label = if (vm.type == TransactionType.TRANSFER) "From account" else "Account",
-                selectedText = accounts.firstOrNull { it.id == vm.accountId }?.let { "${it.type.emoji}  ${it.name}" } ?: "",
-                options = accounts,
-                optionText = { "${it.type.emoji}  ${it.name}" },
-                onSelect = { vm.accountId = it.id },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (vm.type == TransactionType.TRANSFER) {
-                SelectorField(
-                    label = "To account",
-                    selectedText = accounts.firstOrNull { it.id == vm.toAccountId }?.let { "${it.type.emoji}  ${it.name}" } ?: "",
-                    options = accounts.filter { it.id != vm.accountId },
-                    optionText = { "${it.type.emoji}  ${it.name}" },
-                    onSelect = { vm.toAccountId = it.id },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (accounts.size < 2) {
-                    Text(
-                        "You need at least two accounts for a transfer. Add one under Settings → Accounts.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Money.symbol(vm.currency), style = AppTheme.type.title1, color = c.secondaryLabel, modifier = Modifier.padding(end = 6.dp))
+                    AppTextField(
+                        value = vm.amountText,
+                        onValueChange = { vm.amountText = it },
+                        placeholder = "0",
+                        textStyle = AppTheme.type.hero.copy(fontSize = AppTheme.type.hero.fontSize * 1.2f).tabular(),
+                        textAlign = TextAlign.Center,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        // As wide as the number, so the symbol stays next to it and the pair stays centred.
+                        modifier = Modifier.focusRequester(amountFocus).heightIn(min = 56.dp).width(IntrinsicSize.Max).widthIn(min = 36.dp),
                     )
                 }
-            } else {
-                Text("Category", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    categories.forEach { c ->
-                        FilterChip(
-                            selected = vm.categoryId == c.id,
-                            onClick = { vm.pickCategory(c.id) },
-                            label = { Text("${c.emoji} ${c.name}", fontSize = 14.sp) },
-                        )
-                    }
-                    AssistChip(
-                        onClick = { creatingCategory = true },
-                        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        label = { Text("New", fontSize = 14.sp) },
-                    )
+                vm.error?.let {
+                    Text(it, style = AppTheme.type.footnote, color = c.expense, modifier = Modifier.padding(top = 6.dp))
                 }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showDatePicker = true }) {
-                    Icon(Icons.Filled.CalendarMonth, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                    Text(vm.date.shortLabel())
-                }
-                val today = LocalDate.now()
-                if (vm.date != today) AssistChip(onClick = { vm.date = today }, label = { Text("Today") })
-                if (vm.date != today.minusDays(1)) AssistChip(onClick = { vm.date = today.minusDays(1) }, label = { Text("Yesterday") })
-            }
-
-            OutlinedTextField(
-                value = vm.payee,
-                onValueChange = vm::updatePayee,
-                label = { Text("Name") },
-                placeholder = { Text(if (vm.type == TransactionType.INCOME) "e.g. Salary" else "e.g. Monster, Rent") },
-                supportingText = { Text("Same names are added up in Reports") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (vm.payeeSuggestions.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    vm.payeeSuggestions.forEach { s -> AssistChip(onClick = { vm.choosePayee(s) }, label = { Text(s) }) }
-                }
-            }
-
-            OutlinedTextField(
-                value = vm.note,
-                onValueChange = { vm.note = it },
-                label = { Text("Note (optional)") },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-            Button(onClick = { vm.save(onDone) }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (vm.isNew) "Save" else "Save changes")
             }
         }
+
+        item {
+            Column {
+                Section {
+                    PickerRow(
+                        if (vm.type == TransactionType.TRANSFER) "From" else "Account",
+                        accounts.firstOrNull { it.id == vm.accountId }?.let(accountLabel) ?: "Choose",
+                        onClick = { pickingAccount = AccountPick.FROM },
+                    )
+                    if (vm.type == TransactionType.TRANSFER) {
+                        PickerRow(
+                            "To",
+                            accounts.firstOrNull { it.id == vm.toAccountId }?.let(accountLabel) ?: "Choose",
+                            onClick = { pickingAccount = AccountPick.TO },
+                        )
+                    }
+                    PickerRow("Date", dateLabel(vm.date), onClick = { showDatePicker = true })
+                }
+                if (vm.type == TransactionType.TRANSFER && accounts.size < 2) {
+                    Text(
+                        "You need at least two accounts for a transfer. Add one under Settings → Accounts.",
+                        style = AppTheme.type.footnote,
+                        color = c.secondaryLabel,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    )
+                }
+            }
+        }
+
+        if (vm.type != TransactionType.TRANSFER) {
+            item {
+                Column {
+                    SectionLabel("Category")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        categories.forEach { cat ->
+                            Chip(cat.name, vm.categoryId == cat.id, { vm.pickCategory(cat.id) }, leading = cat.emoji)
+                        }
+                        Chip("New", false, { creatingCategory = true }, leading = "+")
+                    }
+                }
+            }
+        }
+
+        item {
+            Section(footer = "Same names are added up in Reports.") {
+                FieldRow {
+                    AppTextField(
+                        value = vm.payee,
+                        onValueChange = vm::updatePayee,
+                        placeholder = if (vm.type == TransactionType.INCOME) "Name, e.g. Salary" else "Name, e.g. Monster, Rent",
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (vm.payeeSuggestions.isNotEmpty()) {
+                    FlowRow(
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        vm.payeeSuggestions.forEach { s -> Chip(s, false, { vm.choosePayee(s) }) }
+                    }
+                }
+                FieldRow {
+                    AppTextField(
+                        value = vm.note,
+                        onValueChange = { vm.note = it },
+                        placeholder = "Note",
+                        singleLine = false,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        if (!vm.isNew) {
+            item { Section { ActionRow("Delete Transaction", { confirmDelete = true }, destructive = true) } }
+        }
+    }
+
+    pickingAccount?.let { which ->
+        val options = if (which == AccountPick.TO) accounts.filter { it.id != vm.accountId } else accounts
+        OptionSheet(
+            title = if (which == AccountPick.TO) "To Account" else "Account",
+            options = options,
+            selected = options.firstOrNull { it.id == (if (which == AccountPick.TO) vm.toAccountId else vm.accountId) },
+            label = accountLabel,
+            onSelect = {
+                if (which == AccountPick.TO) vm.toAccountId = it.id else vm.accountId = it.id
+                pickingAccount = null
+            },
+            onDismissRequest = { pickingAccount = null },
+        )
     }
 
     if (creatingCategory) {
@@ -375,30 +369,33 @@ fun EditTransactionScreen(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = vm.date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { vm.date = LocalDate.ofEpochDay(it / 86_400_000L) }
-                    showDatePicker = false
-                }) { Text("OK") }
+        DatePickerSheet(
+            selected = vm.date,
+            onPick = {
+                vm.date = it
+                showDatePicker = false
             },
-            dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } },
-        ) {
-            DatePicker(state = pickerState)
-        }
+            onDismissRequest = { showDatePicker = false },
+        )
     }
 
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete transaction?") },
-            text = { Text("This can't be undone.") },
-            confirmButton = { TextButton(onClick = { vm.delete(onDone) }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        AppAlert(
+            title = "Delete this transaction?",
+            message = "This can't be undone.",
+            actions = listOf(
+                AlertAction("Cancel", ActionStyle.Cancel) { confirmDelete = false },
+                AlertAction("Delete", ActionStyle.Destructive) { vm.delete(onDone) },
+            ),
         )
+    }
+}
+
+private fun dateLabel(date: LocalDate): String {
+    val today = LocalDate.now()
+    return when (date) {
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> date.shortLabel()
     }
 }

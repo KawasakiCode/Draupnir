@@ -3,46 +3,24 @@ package app.financetracker.ui.settings
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CurrencyExchange
-import androidx.compose.material.icons.outlined.DeleteForever
-import androidx.compose.material.icons.outlined.Fingerprint
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.WifiOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -56,14 +34,23 @@ import app.financetracker.security.LockAvailability
 import app.financetracker.security.LockTimeout
 import app.financetracker.security.lockAvailability
 import app.financetracker.security.rememberAuthenticator
-import app.financetracker.ui.components.CurrencyPickerDialog
+import app.financetracker.ui.design.ActionStyle
+import app.financetracker.ui.design.AlertAction
+import app.financetracker.ui.design.AppAlert
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.AppSwitch
+import app.financetracker.ui.design.CurrencyPickerSheet
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.IconTile
+import app.financetracker.ui.design.ListRow
+import app.financetracker.ui.design.OptionSheet
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.theme.AppTheme
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
-import java.util.Currency
-import java.util.Locale
 
 class SettingsViewModel(
     private val repo: LedgerRepository,
@@ -93,7 +80,15 @@ class SettingsViewModel(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// Tile colours follow iOS Settings, where colour tells sections apart at a glance.
+private val TileBlue = Color(0xFF007AFF)
+private val TileGreen = Color(0xFF34C759)
+private val TileIndigo = Color(0xFF5856D6)
+private val TileOrange = Color(0xFFFF9500)
+private val TileTeal = Color(0xFF30B0C7)
+private val TileRed = Color(0xFFFF3B30)
+private val TileGrey = Color(0xFF8E8E93)
+
 @Composable
 fun SettingsScreen(
     onOpenAccounts: () -> Unit,
@@ -112,6 +107,7 @@ fun SettingsScreen(
     var needScreenLock by remember { mutableStateOf(false) }
     var lockError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val c = AppTheme.colors
 
     // Turning the lock off needs the same check as unlocking, so someone handed the phone
     // with the app open cannot simply switch it off for later.
@@ -133,188 +129,176 @@ fun SettingsScreen(
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
-            SectionHeader("General")
-            SettingRow(Icons.Outlined.AccountBalanceWallet, "Accounts", "Add, edit or archive accounts", onClick = onOpenAccounts)
-            SettingRow(
-                Icons.Outlined.CurrencyExchange,
-                "Currency",
-                "${currencyName(s.currencyCode)} (${s.currencyCode})",
-                onClick = { pickCurrency = true },
-            )
-            SettingRow(Icons.Outlined.Palette, "Theme", s.themeMode.label, onClick = { pickTheme = true })
-            SettingRow(Icons.Outlined.Category, "Categories", "Create, rename, recolour or hide categories", onClick = onOpenCategories)
-
-            SectionHeader("Data & security")
-            SettingRow(Icons.Outlined.Backup, "Backup & restore", "Password-protected backup files", onClick = onOpenBackup)
-            SettingRow(
-                Icons.Outlined.Fingerprint,
-                "App lock",
-                if (s.appLockEnabled) "Fingerprint, face or screen lock needed to open the app"
-                else "Ask for your fingerprint, face or screen lock",
-                onClick = toggleLock,
-                trailing = { Switch(checked = s.appLockEnabled, onCheckedChange = null) },
-            )
-            if (s.appLockEnabled) {
-                SettingRow(Icons.Outlined.Timer, "Lock after leaving the app", s.lockTimeout.label, onClick = { pickLockTimeout = true })
+    AppScreen(title = "Settings", largeTitle = true) {
+        item {
+            Section(separatorInset = IconRowInset) {
+                ListRow("Accounts", leading = { IconTile(Icons.Rounded.AccountBalanceWallet, TileBlue) }, chevron = true, onClick = onOpenAccounts)
+                ListRow(
+                    "Currency",
+                    value = s.currencyCode,
+                    leading = { IconTile(Icons.Rounded.CurrencyExchange, TileGreen) },
+                    chevron = true,
+                    onClick = { pickCurrency = true },
+                )
+                ListRow(
+                    "Appearance",
+                    value = s.themeMode.label,
+                    leading = { IconTile(Icons.Rounded.Palette, TileIndigo) },
+                    chevron = true,
+                    onClick = { pickTheme = true },
+                )
+                ListRow("Categories", leading = { IconTile(Icons.Rounded.Category, TileOrange) }, chevron = true, onClick = onOpenCategories)
             }
-            SettingRow(
-                Icons.Outlined.DeleteForever,
-                "Erase all data",
-                "Delete every account, transaction and setting",
-                onClick = { wipeStep = 1 },
-            )
+        }
 
-            SectionHeader("About")
-            SettingRow(
-                Icons.Outlined.WifiOff,
-                "Offline by design",
-                "This app has no internet permission. Your data never leaves this device.",
-            )
-            SettingRow(Icons.Outlined.Info, "Finance Tracker 0.1.0", "Free and open source software, licensed under GPLv3")
+        item {
+            Section(
+                header = "Data & security",
+                separatorInset = IconRowInset,
+                footer = "App lock uses your phone's own fingerprint, face or screen lock. The app never sees them.",
+            ) {
+                ListRow("Backup & Restore", leading = { IconTile(Icons.Rounded.CloudUpload, TileTeal) }, chevron = true, onClick = onOpenBackup)
+                ListRow(
+                    "App Lock",
+                    leading = { IconTile(Icons.Rounded.Fingerprint, TileRed) },
+                    // The switch only reflects the state: changing it always goes through the prompt.
+                    trailing = { AppSwitch(s.appLockEnabled, { toggleLock() }) },
+                )
+                if (s.appLockEnabled) {
+                    ListRow(
+                        "Lock After Leaving",
+                        value = s.lockTimeout.label,
+                        leading = { IconTile(Icons.Rounded.Timer, TileGrey) },
+                        chevron = true,
+                        onClick = { pickLockTimeout = true },
+                    )
+                }
+            }
+        }
+
+        item {
+            Section(separatorInset = IconRowInset) {
+                ListRow(
+                    "Erase All Data",
+                    titleColor = c.expense,
+                    leading = { IconTile(Icons.Rounded.DeleteForever, TileRed) },
+                    onClick = { wipeStep = 1 },
+                )
+            }
+        }
+
+        item {
+            Section(
+                header = "About",
+                separatorInset = IconRowInset,
+                footer = "Free and open source software, licensed under GPLv3. Text set in Inter, under the SIL Open Font License.",
+            ) {
+                ListRow(
+                    "Offline by design",
+                    subtitle = "No internet permission. Your data never leaves this device.",
+                    leading = { IconTile(Icons.Rounded.WifiOff, TileGrey) },
+                )
+                ListRow("Version", value = "0.1.0", leading = { IconTile(Icons.Rounded.Info, TileGrey) })
+            }
         }
     }
 
     if (pickCurrency) {
-        CurrencyPickerDialog(
+        CurrencyPickerSheet(
             selected = s.currencyCode,
-            title = "Change currency",
+            title = "Change Currency",
             onPick = {
                 pickCurrency = false
                 if (it != s.currencyCode) pendingCurrency = it
             },
-            onDismiss = { pickCurrency = false },
+            onDismissRequest = { pickCurrency = false },
         )
     }
 
     pendingCurrency?.let { newCode ->
         val digitsChange = Money.digits(newCode) != Money.digits(s.currencyCode)
-        AlertDialog(
-            onDismissRequest = { pendingCurrency = null },
-            title = { Text("Change label only?") },
-            text = {
-                Text(
-                    "This changes the currency symbol from ${s.currencyCode} to $newCode. Amounts are NOT converted: " +
-                        "${Money.format(100 * pow10(Money.digits(s.currencyCode)), s.currencyCode)} will show as " +
-                        "${Money.format(100 * pow10(Money.digits(newCode)), newCode)}." +
-                        if (digitsChange) "\n\nThe two currencies use a different number of decimal places, so amounts may be rounded." else "",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        AppAlert(
+            title = "Change the label only?",
+            message = "This changes the currency symbol from ${s.currencyCode} to $newCode. Amounts are not converted: " +
+                "${Money.format(100 * pow10(Money.digits(s.currencyCode)), s.currencyCode)} will show as " +
+                "${Money.format(100 * pow10(Money.digits(newCode)), newCode)}." +
+                if (digitsChange) "\n\nThe two currencies use a different number of decimal places, so amounts may be rounded." else "",
+            actions = listOf(
+                AlertAction("Cancel", ActionStyle.Cancel) { pendingCurrency = null },
+                AlertAction("Change Label", ActionStyle.Primary) {
                     vm.relabelCurrency(newCode)
                     pendingCurrency = null
-                }) { Text("Change label") }
-            },
-            dismissButton = { TextButton(onClick = { pendingCurrency = null }) { Text("Cancel") } },
+                },
+            ),
         )
     }
 
     if (pickTheme) {
-        AlertDialog(
-            onDismissRequest = { pickTheme = false },
-            title = { Text("Theme") },
-            text = {
-                Column {
-                    ThemeMode.entries.forEach { mode ->
-                        ListItem(
-                            modifier = Modifier.selectable(selected = s.themeMode == mode) {
-                                vm.setTheme(mode)
-                                pickTheme = false
-                            },
-                            leadingContent = { RadioButton(selected = s.themeMode == mode, onClick = null) },
-                            headlineContent = { Text(mode.label) },
-                        )
-                    }
-                }
+        OptionSheet(
+            title = "Appearance",
+            options = ThemeMode.entries,
+            selected = s.themeMode,
+            label = { it.label },
+            onSelect = {
+                vm.setTheme(it)
+                pickTheme = false
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickTheme = false }) { Text("Close") } },
+            onDismissRequest = { pickTheme = false },
         )
     }
 
     if (pickLockTimeout) {
-        AlertDialog(
-            onDismissRequest = { pickLockTimeout = false },
-            title = { Text("Lock after leaving the app") },
-            text = {
-                Column {
-                    LockTimeout.entries.forEach { timeout ->
-                        ListItem(
-                            modifier = Modifier.selectable(selected = s.lockTimeout == timeout) {
-                                vm.setLockTimeout(timeout)
-                                pickLockTimeout = false
-                            },
-                            leadingContent = { RadioButton(selected = s.lockTimeout == timeout, onClick = null) },
-                            headlineContent = { Text(timeout.label) },
-                        )
-                    }
-                    Text(
-                        "The app always locks when it is closed or the phone restarts.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
+        OptionSheet(
+            title = "Lock After Leaving",
+            options = LockTimeout.entries,
+            selected = s.lockTimeout,
+            label = { it.label },
+            footer = "The app always locks when it is closed or the phone restarts.",
+            onSelect = {
+                vm.setLockTimeout(it)
+                pickLockTimeout = false
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickLockTimeout = false }) { Text("Close") } },
+            onDismissRequest = { pickLockTimeout = false },
         )
     }
 
     if (needScreenLock) {
-        AlertDialog(
-            onDismissRequest = { needScreenLock = false },
-            title = { Text("Set a screen lock first") },
-            text = {
-                Text(
-                    "App lock uses your phone's own fingerprint, face or screen lock. This phone has no PIN, " +
-                        "pattern or password set, so there is nothing to check against.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        AppAlert(
+            title = "Set a screen lock first",
+            message = "App lock uses your phone's own fingerprint, face or screen lock. This phone has no PIN, " +
+                "pattern or password set, so there is nothing to check against.",
+            actions = listOf(
+                AlertAction("Cancel", ActionStyle.Cancel) { needScreenLock = false },
+                AlertAction("Open Settings", ActionStyle.Primary) {
                     needScreenLock = false
                     try {
                         context.startActivity(Intent(AndroidSettings.ACTION_SECURITY_SETTINGS))
                     } catch (_: ActivityNotFoundException) {
                         context.startActivity(Intent(AndroidSettings.ACTION_SETTINGS))
                     }
-                }) { Text("Open phone settings") }
-            },
-            dismissButton = { TextButton(onClick = { needScreenLock = false }) { Text("Cancel") } },
+                },
+            ),
         )
     }
 
     lockError?.let {
-        AlertDialog(
-            onDismissRequest = { lockError = null },
-            title = { Text("App lock") },
-            text = { Text(it) },
-            confirmButton = { TextButton(onClick = { lockError = null }) { Text("OK") } },
-        )
+        AppAlert(title = "App lock", message = it, actions = listOf(AlertAction("OK", ActionStyle.Cancel) { lockError = null }))
     }
 
     if (wipeStep > 0) {
-        AlertDialog(
-            onDismissRequest = { wipeStep = 0 },
-            title = { Text(if (wipeStep == 1) "Erase all data?" else "Are you absolutely sure?") },
-            text = {
-                Text(
-                    if (wipeStep == 1) "Every account, transaction, budget and setting will be deleted from this phone."
-                    else "There is no cloud copy. This cannot be undone.",
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        AppAlert(
+            title = if (wipeStep == 1) "Erase all data?" else "Are you absolutely sure?",
+            message = if (wipeStep == 1) "Every account, transaction, budget and setting will be deleted from this phone."
+            else "There is no cloud copy. This cannot be undone.",
+            actions = listOf(
+                AlertAction("Cancel", ActionStyle.Cancel) { wipeStep = 0 },
+                AlertAction(if (wipeStep == 1) "Continue" else "Erase Everything", ActionStyle.Destructive) {
                     if (wipeStep == 1) wipeStep = 2 else {
                         wipeStep = 0
                         vm.wipeAll(onDataWiped)
                     }
-                }) { Text(if (wipeStep == 1) "Continue" else "Erase everything", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { wipeStep = 0 }) { Text("Cancel") } },
+                },
+            ),
         )
     }
 }
@@ -323,35 +307,4 @@ private fun pow10(n: Int): Long {
     var r = 1L
     repeat(n) { r *= 10 }
     return r
-}
-
-private fun currencyName(code: String): String =
-    runCatching { Currency.getInstance(code).getDisplayName(Locale.getDefault()) }.getOrDefault(code)
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp),
-    )
-}
-
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        trailingContent = trailing,
-    )
-    HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 }

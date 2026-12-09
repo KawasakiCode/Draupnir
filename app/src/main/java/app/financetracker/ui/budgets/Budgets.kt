@@ -1,32 +1,16 @@
 package app.financetracker.ui.budgets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,10 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,11 +33,21 @@ import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.CategoryKind
 import app.financetracker.domain.Money
 import app.financetracker.ui.components.EmojiBadge
-import app.financetracker.ui.components.EmptyState
 import app.financetracker.ui.components.MonthSwitcher
-import app.financetracker.ui.components.SelectorField
-import app.financetracker.ui.theme.expenseColor
-import app.financetracker.ui.theme.warningColor
+import app.financetracker.ui.design.ActionRow
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.AppTextField
+import app.financetracker.ui.design.EmptyMessage
+import app.financetracker.ui.design.FieldRow
+import app.financetracker.ui.design.FormSheet
+import app.financetracker.ui.design.GlassIconButton
+import app.financetracker.ui.design.OptionSheet
+import app.financetracker.ui.design.PickerRow
+import app.financetracker.ui.design.ProgressBar
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.theme.AppShapes
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -93,71 +87,70 @@ class BudgetsViewModel(private val repo: LedgerRepository, settings: SettingsRep
     fun delete(budgetId: Long) = viewModelScope.launch { repo.deleteBudget(budgetId) }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<BudgetProgress?>(null) }
     var creating by remember { mutableStateOf(false) }
+    val c = AppTheme.colors
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Budgets") }) },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "Add budget") }
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 88.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item { MonthSwitcher(state.month, vm::setMonth) }
-            if (state.budgets.isNotEmpty()) {
-                item {
-                    val f = if (state.totalLimit > 0) state.totalSpent.toFloat() / state.totalLimit else 0f
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Spent of budgeted", style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                "${Money.format(state.totalSpent, state.currency)} of ${Money.format(state.totalLimit, state.currency)}",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            BudgetBar(f)
-                            if (state.month == YearMonth.now() && state.totalLimit > state.totalSpent) {
-                                val daysLeft = (state.month.atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth + 1).coerceAtLeast(1)
-                                Text(
-                                    "Safe to spend: ${Money.format((state.totalLimit - state.totalSpent) / daysLeft, state.currency)} per day",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
+    AppScreen(
+        title = "Budgets",
+        largeTitle = true,
+        actions = { GlassIconButton(Icons.Rounded.Add, "Add budget", { creating = true }) },
+    ) {
+        item { MonthSwitcher(state.month, vm::setMonth) }
+        if (state.budgets.isNotEmpty()) {
+            item {
+                val f = if (state.totalLimit > 0) state.totalSpent.toFloat() / state.totalLimit else 0f
+                Column(
+                    Modifier.fillMaxWidth().clip(AppShapes.card).background(c.surface).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Spent of budgeted", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    Text(
+                        "${Money.format(state.totalSpent, state.currency)} of ${Money.format(state.totalLimit, state.currency)}",
+                        style = AppTheme.type.title2.tabular(),
+                        color = c.label,
+                    )
+                    ProgressBar(f, barColor(f), height = 8.dp)
+                    if (state.month == YearMonth.now() && state.totalLimit > state.totalSpent) {
+                        val daysLeft = (state.month.atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth + 1).coerceAtLeast(1)
+                        Text(
+                            "Safe to spend: ${Money.format((state.totalLimit - state.totalSpent) / daysLeft, state.currency)} a day",
+                            style = AppTheme.type.subheadline,
+                            color = c.secondaryLabel,
+                        )
                     }
                 }
             }
-            if (state.budgets.isEmpty()) {
-                item { EmptyState("No budgets yet. Tap + to set a monthly limit for a category.") }
-            }
-            items(state.budgets, key = { it.budgetId }) { b ->
-                Card(modifier = Modifier.fillMaxWidth().clickable { editing = b }) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }
+        item {
+            Section {
+                if (state.budgets.isEmpty()) EmptyMessage("No budgets yet. Tap + to set a monthly limit for a category.")
+                state.budgets.forEach { b ->
+                    Column(
+                        Modifier.fillMaxWidth().clickable { editing = b }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             EmojiBadge(b.emoji, Color(b.color), size = 36)
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                Text(b.name, style = MaterialTheme.typography.titleMedium)
+                                Text(b.name, style = AppTheme.type.body, color = c.label)
                                 Text(
                                     if (b.remaining >= 0) "${Money.format(b.remaining, state.currency)} left"
                                     else "Over by ${Money.format(-b.remaining, state.currency)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (b.remaining >= 0) MaterialTheme.colorScheme.onSurfaceVariant else expenseColor,
+                                    style = AppTheme.type.footnote,
+                                    color = if (b.remaining >= 0) c.secondaryLabel else c.expense,
                                 )
                             }
                             Text(
                                 "${Money.format(b.spent, state.currency)} / ${Money.format(b.limit, state.currency)}",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = AppTheme.type.subheadline.tabular(),
+                                color = c.secondaryLabel,
                             )
                         }
-                        BudgetBar(b.fraction)
+                        ProgressBar(b.fraction, barColor(b.fraction))
                     }
                 }
             }
@@ -166,7 +159,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
 
     if (creating || editing != null) {
         val used = state.budgets.map { it.categoryId }.toSet()
-        BudgetDialog(
+        BudgetSheet(
             initial = editing,
             categories = state.expenseCategories.filter { editing?.categoryId == it.id || it.id !in used },
             currency = state.currency,
@@ -183,22 +176,14 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
 }
 
 @Composable
-private fun BudgetBar(fraction: Float) {
-    val color = when {
-        fraction >= 1f -> expenseColor
-        fraction >= 0.8f -> warningColor
-        else -> MaterialTheme.colorScheme.primary
-    }
-    LinearProgressIndicator(
-        progress = { fraction.coerceIn(0f, 1f) },
-        color = color,
-        strokeCap = StrokeCap.Round,
-        modifier = Modifier.fillMaxWidth().height(10.dp),
-    )
+private fun barColor(fraction: Float): Color = when {
+    fraction >= 1f -> AppTheme.colors.expense
+    fraction >= 0.8f -> AppTheme.colors.warning
+    else -> AppTheme.colors.accent
 }
 
 @Composable
-private fun BudgetDialog(
+private fun BudgetSheet(
     initial: BudgetProgress?,
     categories: List<CategoryEntity>,
     currency: String,
@@ -208,45 +193,52 @@ private fun BudgetDialog(
 ) {
     var categoryId by remember { mutableStateOf(initial?.categoryId ?: categories.firstOrNull()?.id) }
     var amountText by remember { mutableStateOf(initial?.let { Money.toInputText(it.limit, currency) } ?: "") }
+    var pickCategory by remember { mutableStateOf(false) }
     val amount = Money.parse(amountText, currency)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "New budget" else "Edit budget") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (categories.isEmpty()) {
-                    Text("Every expense category already has a budget.")
-                } else {
-                    SelectorField(
-                        label = "Category",
-                        selectedText = categories.firstOrNull { it.id == categoryId }?.let { "${it.emoji}  ${it.name}" } ?: "",
-                        options = categories,
-                        optionText = { "${it.emoji}  ${it.name}" },
-                        onSelect = { categoryId = it.id },
+    FormSheet(
+        title = if (initial == null) "New Budget" else "Edit Budget",
+        onCancel = onDismiss,
+        confirmLabel = "Save",
+        confirmEnabled = categoryId != null && amount != null && amount > 0,
+        onConfirm = { onSave(categoryId!!, amount!!) },
+    ) {
+        if (categories.isEmpty()) {
+            EmptyMessage("Every expense category already has a budget.")
+        } else {
+            Section {
+                PickerRow(
+                    "Category",
+                    categories.firstOrNull { it.id == categoryId }?.let { "${it.emoji}  ${it.name}" } ?: "Choose",
+                    onClick = { pickCategory = true },
+                )
+                FieldRow(label = "Monthly limit") {
+                    AppTextField(
+                        amountText,
+                        { amountText = it },
+                        "${Money.symbol(currency)} 0",
+                        textAlign = TextAlign.End,
+                        textStyle = AppTheme.type.body.tabular(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it },
-                    label = { Text("Monthly limit") },
-                    prefix = { Text(Money.symbol(currency) + " ") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                )
-                if (initial != null) {
-                    TextButton(onClick = { onDelete(initial.budgetId) }) {
-                        Text("Remove budget", color = MaterialTheme.colorScheme.error)
-                    }
-                }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = categoryId != null && amount != null && amount > 0,
-                onClick = { onSave(categoryId!!, amount!!) },
-            ) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+        }
+        if (initial != null) {
+            Section { ActionRow("Remove Budget", { onDelete(initial.budgetId) }, destructive = true) }
+        }
+    }
+
+    if (pickCategory) {
+        OptionSheet(
+            title = "Category",
+            options = categories,
+            selected = categories.firstOrNull { it.id == categoryId },
+            label = { it.name },
+            leading = { EmojiBadge(it.emoji, Color(it.color), size = 30) },
+            onSelect = { categoryId = it.id; pickCategory = false },
+            onDismissRequest = { pickCategory = false },
+        )
+    }
 }

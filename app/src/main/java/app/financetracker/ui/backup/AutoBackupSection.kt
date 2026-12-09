@@ -3,28 +3,15 @@ package app.financetracker.ui.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import app.financetracker.security.rememberPickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.ViewModel
@@ -44,6 +30,14 @@ import app.financetracker.backup.AutoBackupScheduler
 import app.financetracker.backup.PasswordVault
 import app.financetracker.data.prefs.AutoBackupConfig
 import app.financetracker.data.prefs.SettingsRepository
+import app.financetracker.security.rememberPickerLauncher
+import app.financetracker.ui.design.ActionRow
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.IconTile
+import app.financetracker.ui.design.ListRow
+import app.financetracker.ui.design.OptionSheet
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +62,7 @@ class AutoBackupViewModel(
     var running by mutableStateOf(false)
         private set
 
-    /** One-off result message for the screen's snackbar. */
+    /** One-off result message, shown as a toast. */
     var message by mutableStateOf<String?>(null)
 
     fun folderName(uri: String?): String? =
@@ -129,7 +123,7 @@ class AutoBackupViewModel(
 private val whenFormat = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 private val dayFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
-/** The "Automatic backups" card on the Backup & restore screen. */
+/** The "Automatic backups" section of the Backup & Restore screen. */
 @Composable
 fun AutoBackupSection(vm: AutoBackupViewModel) {
     val config by vm.config.collectAsStateWithLifecycle()
@@ -137,62 +131,62 @@ fun AutoBackupSection(vm: AutoBackupViewModel) {
     var askPassword by remember { mutableStateOf(false) }
     val pickFolder = rememberPickerLauncher(ActivityResultContracts.OpenDocumentTree()) { vm.folderChosen(it) }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Automatic backups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
-            Text(
-                "Saves an encrypted backup to a folder you choose, on a schedule. Pick a folder that a sync app " +
-                    "copies off the phone (Syncthing, Nextcloud, your PC) to be safe if the phone is lost. The newest " +
-                    "${AutoBackupRunner.KEEP} automatic backups are kept; older ones are deleted.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            SetupRow(Icons.Outlined.Schedule, "Frequency", config.frequency.label) { pickFrequency = true }
-            SetupRow(Icons.Outlined.Folder, "Folder", vm.folderName(config.folderUri) ?: "Not chosen") { pickFolder.launch(null) }
-            SetupRow(Icons.Outlined.Key, "Password", if (config.encryptedPassword != null) "Saved on this phone" else "Not set") {
-                askPassword = true
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column {
+            Section(
+                header = "Automatic backups",
+                separatorInset = IconRowInset,
+                footer = "Saves an encrypted backup to a folder you choose. Pick one that a sync app copies off the phone " +
+                    "(Syncthing, Nextcloud, your PC). The newest ${AutoBackupRunner.KEEP} automatic backups are kept.",
+            ) {
+                ListRow(
+                    "Frequency",
+                    value = config.frequency.label,
+                    leading = { IconTile(Icons.Rounded.Schedule, Color(0xFF5856D6)) },
+                    chevron = true,
+                    onClick = { pickFrequency = true },
+                )
+                ListRow(
+                    "Folder",
+                    value = vm.folderName(config.folderUri) ?: "Not chosen",
+                    leading = { IconTile(Icons.Rounded.Folder, Color(0xFF30B0C7)) },
+                    chevron = true,
+                    onClick = { pickFolder.launch(null) },
+                )
+                ListRow(
+                    "Password",
+                    value = if (config.encryptedPassword != null) "Saved" else "Not set",
+                    leading = { IconTile(Icons.Rounded.Key, Color(0xFF8E8E93)) },
+                    chevron = true,
+                    onClick = { askPassword = true },
+                )
             }
-
             StatusText(config)
-
-            FilledTonalButton(
-                onClick = vm::backUpNow,
-                enabled = config.isReady && !vm.running,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            ) { Text(if (vm.running) "Backing up…" else "Back up now") }
+        }
+        Section {
+            ActionRow(if (vm.running) "Backing Up…" else "Back Up Now", vm::backUpNow, enabled = config.isReady && !vm.running)
         }
     }
 
     if (pickFrequency) {
-        AlertDialog(
-            onDismissRequest = { pickFrequency = false },
-            title = { Text("Back up automatically") },
-            text = {
-                Column {
-                    AutoBackupFrequency.entries.forEach { f ->
-                        ListItem(
-                            modifier = Modifier.selectable(selected = config.frequency == f) {
-                                vm.setFrequency(f)
-                                pickFrequency = false
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            leadingContent = { RadioButton(selected = config.frequency == f, onClick = null) },
-                            headlineContent = { Text(f.label) },
-                        )
-                    }
-                }
+        OptionSheet(
+            title = "Back Up Automatically",
+            options = AutoBackupFrequency.entries,
+            selected = config.frequency,
+            label = { it.label },
+            onSelect = {
+                vm.setFrequency(it)
+                pickFrequency = false
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickFrequency = false }) { Text("Close") } },
+            onDismissRequest = { pickFrequency = false },
         )
     }
 
     if (askPassword) {
         PasswordDialog(
             title = "Automatic backup password",
-            text = "Automatic backups are encrypted with this password. It is kept on this phone, locked by " +
-                "Android's secure key storage, so backups can run on their own. You'll need it to restore one. " +
-                "Changing it only affects new backups.",
+            text = "Kept on this phone, locked by Android's secure key storage, so backups can run on their own. " +
+                "You'll need it to restore one. Changing it only affects new backups.",
             confirmLabel = "Save",
             requireConfirmation = true,
             error = null,
@@ -206,19 +200,9 @@ fun AutoBackupSection(vm: AutoBackupViewModel) {
 }
 
 @Composable
-private fun SetupRow(icon: ImageVector, title: String, value: String, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Icon(icon, contentDescription = null) },
-        headlineContent = { Text(title) },
-        supportingContent = { Text(value) },
-    )
-}
-
-@Composable
 private fun StatusText(config: AutoBackupConfig) {
     val zone = ZoneId.systemDefault()
+    val c = AppTheme.colors
     val lines = buildList {
         if (config.frequency != AutoBackupFrequency.OFF && !config.isReady) {
             add("Choose a folder and a password to start." to true)
@@ -231,13 +215,9 @@ private fun StatusText(config: AutoBackupConfig) {
         config.lastError?.let { add("Last attempt failed: $it" to true) }
     }
     if (lines.isEmpty()) return
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
         lines.forEach { (text, isError) ->
-            Text(
-                text,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(text, style = AppTheme.type.footnote, color = if (isError) c.expense else c.secondaryLabel)
         }
     }
 }

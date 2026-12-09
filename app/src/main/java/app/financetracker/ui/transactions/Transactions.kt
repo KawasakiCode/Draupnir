@@ -1,32 +1,14 @@
 package app.financetracker.ui.transactions
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -41,13 +23,17 @@ import app.financetracker.domain.Money
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.dayHeader
 import app.financetracker.domain.dayRange
-import app.financetracker.ui.components.EmptyState
 import app.financetracker.ui.components.MonthSwitcher
-import app.financetracker.ui.components.StatColumn
 import app.financetracker.ui.components.StatRow
 import app.financetracker.ui.components.TransactionRow
-import app.financetracker.ui.theme.expenseColor
-import app.financetracker.ui.theme.incomeColor
+import app.financetracker.ui.design.AppScreen
+import app.financetracker.ui.design.EmptyMessage
+import app.financetracker.ui.design.IconRowInset
+import app.financetracker.ui.design.SearchField
+import app.financetracker.ui.design.Section
+import app.financetracker.ui.design.Stat
+import app.financetracker.ui.theme.AppTheme
+import app.financetracker.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -101,83 +87,40 @@ class TransactionsViewModel(repo: LedgerRepository, settings: SettingsRepository
     fun setQuery(q: String) { query.value = q }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
-    onAddTransaction: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
     vm: TransactionsViewModel = koinViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
-    var searching by remember { mutableStateOf(false) }
+    val c = AppTheme.colors
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Transactions") },
-                actions = {
-                    IconButton(onClick = {
-                        if (searching) vm.setQuery("")
-                        searching = !searching
-                    }) {
-                        Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = "Search")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = onAddTransaction) { Icon(Icons.Filled.Add, contentDescription = "Add transaction") }
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (searching) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = vm::setQuery,
-                    placeholder = { Text("Search name, note or category") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                )
-            }
-            MonthSwitcher(state.month, vm::setMonth)
+    AppScreen(title = "Activity", largeTitle = true, spacing = 16.dp) {
+        item { SearchField(state.query, vm::setQuery, "Search name, note or category") }
+        item { MonthSwitcher(state.month, vm::setMonth) }
+        item {
             StatRow {
-                StatColumn("Income", Money.format(state.totals.income, state.currency), incomeColor, Modifier.weight(1f))
-                StatColumn("Expenses", Money.format(state.totals.expense, state.currency), expenseColor, Modifier.weight(1f))
-                StatColumn(
+                Stat("Income", Money.format(state.totals.income, state.currency), c.income, Modifier.weight(1f))
+                Stat("Spent", Money.format(state.totals.expense, state.currency), c.label, Modifier.weight(1f))
+                Stat(
                     "Net",
                     Money.formatSigned(state.totals.net, state.currency),
-                    if (state.totals.net >= 0) incomeColor else expenseColor,
+                    if (state.totals.net >= 0) c.income else c.expense,
                     Modifier.weight(1f),
                 )
             }
-            HorizontalDivider()
-            if (state.days.isEmpty()) {
-                EmptyState(if (state.query.isBlank()) "No transactions this month." else "Nothing matches “${state.query}”.")
-            } else {
-                LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-                    state.days.forEach { group ->
-                        item(key = "h${group.date}") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    group.date.dayHeader(),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    Money.formatSigned(group.net, state.currency),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        items(group.items, key = { it.tx.id }) { item ->
-                            TransactionRow(item, state.currency) { onOpenTransaction(item.tx.id) }
-                        }
-                    }
+        }
+        if (state.days.isEmpty()) {
+            item { EmptyMessage(if (state.query.isBlank()) "No transactions this month." else "Nothing matches “${state.query}”.") }
+        }
+        items(state.days, key = { it.date.toEpochDay() }) { group ->
+            Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(group.date.dayHeader(), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.weight(1f))
+                    Text(Money.formatSigned(group.net, state.currency), style = AppTheme.type.footnote.tabular(), color = c.secondaryLabel)
+                }
+                Section(separatorInset = IconRowInset) {
+                    group.items.forEach { item -> TransactionRow(item, state.currency) { onOpenTransaction(item.tx.id) } }
                 }
             }
         }
