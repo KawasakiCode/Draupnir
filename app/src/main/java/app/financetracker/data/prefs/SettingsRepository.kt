@@ -51,6 +51,15 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.theme] = mode.name }
     }
 
+    /** Applies the settings from a restored backup and marks setup as done. */
+    suspend fun applyRestored(currencyCode: String, themeMode: String) {
+        context.dataStore.edit {
+            it[Keys.currency] = currencyCode
+            it[Keys.theme] = runCatching { ThemeMode.valueOf(themeMode) }.getOrDefault(ThemeMode.SYSTEM).name
+            it[Keys.onboardingDone] = true
+        }
+    }
+
     suspend fun reset() {
         context.dataStore.edit { it.clear() }
     }

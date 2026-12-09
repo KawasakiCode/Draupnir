@@ -82,6 +82,7 @@ class SettingsViewModel(
 fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenBackup: () -> Unit,
     onDataWiped: () -> Unit,
     vm: SettingsViewModel = koinViewModel(),
 ) {
@@ -106,7 +107,7 @@ fun SettingsScreen(
             SettingRow(Icons.Outlined.Category, "Categories", "Create, rename, recolour or hide categories", onClick = onOpenCategories)
 
             SectionHeader("Data & security")
-            SettingRow(Icons.Outlined.Backup, "Backup & restore", "Coming soon: encrypted backup files and CSV export", enabled = false)
+            SettingRow(Icons.Outlined.Backup, "Backup & restore", "Password-protected backup files", onClick = onOpenBackup)
             SettingRow(Icons.Outlined.Fingerprint, "App lock", "Coming soon: PIN or fingerprint", enabled = false)
             SettingRow(
                 Icons.Outlined.DeleteForever,

@@ -47,6 +47,15 @@ interface AccountDao {
     @Query("DELETE FROM accounts WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("SELECT * FROM accounts")
+    suspend fun getAllIncludingArchived(): List<AccountEntity>
+
+    @Insert
+    suspend fun insertAll(accounts: List<AccountEntity>)
+
+    @Query("DELETE FROM accounts")
+    suspend fun deleteAll()
+
     @Query("UPDATE accounts SET currencyCode = :code")
     suspend fun setCurrencyForAll(code: String)
 
@@ -89,6 +98,12 @@ interface CategoryDao {
 
     @Query("SELECT COUNT(*) FROM categories")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM categories")
+    suspend fun getAllIncludingArchived(): List<CategoryEntity>
+
+    @Query("DELETE FROM categories")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -224,6 +239,12 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET amount = CAST(ROUND(amount * :factor) AS INTEGER)")
     suspend fun scaleAmounts(factor: Double)
+
+    @Query("SELECT * FROM transactions")
+    suspend fun getAll(): List<TransactionEntity>
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -248,4 +269,13 @@ interface BudgetDao {
 
     @Query("UPDATE budgets SET amount = CAST(ROUND(amount * :factor) AS INTEGER)")
     suspend fun scaleAmounts(factor: Double)
+
+    @Query("SELECT * FROM budgets")
+    suspend fun getAll(): List<BudgetEntity>
+
+    @Insert
+    suspend fun insertAll(budgets: List<BudgetEntity>)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
 }

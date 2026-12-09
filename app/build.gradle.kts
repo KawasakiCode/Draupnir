@@ -42,6 +42,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // VERSION_NAME is written into backups
     }
 
     // F-Droid: don't embed the Google-encrypted dependency metadata blob.

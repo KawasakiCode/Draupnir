@@ -25,6 +25,14 @@ import kotlinx.coroutines.flow.map
 import java.time.YearMonth
 import kotlin.math.pow
 
+/** All stored data at one moment, used by backup and restore. */
+data class LedgerSnapshot(
+    val accounts: List<AccountEntity>,
+    val categories: List<CategoryEntity>,
+    val transactions: List<TransactionEntity>,
+    val budgets: List<BudgetEntity>,
+)
+
 data class PeriodTotals(val income: Long = 0, val expense: Long = 0) {
     val net: Long get() = income - expense
 }
@@ -199,6 +207,32 @@ class LedgerRepository(private val db: AppDatabase) {
             budgets.scaleAmounts(factor)
         }
         accounts.setCurrencyForAll(newCode)
+    }
+
+    /** Every row of every table, archived ones included, read in one transaction for a backup. */
+    suspend fun snapshot(): LedgerSnapshot = db.withTransaction {
+        LedgerSnapshot(
+            accounts = accounts.getAllIncludingArchived(),
+            categories = categories.getAllIncludingArchived(),
+            transactions = transactions.getAll(),
+            budgets = budgets.getAll(),
+        )
+    }
+
+    /**
+     * Replaces all data with [snapshot], keeping its ids so references between rows survive.
+     * Runs in one transaction: if any row is rejected, nothing changes.
+     */
+    suspend fun replaceAll(snapshot: LedgerSnapshot) = db.withTransaction {
+        transactions.deleteAll()
+        budgets.deleteAll()
+        categories.deleteAll()
+        accounts.deleteAll()
+        accounts.insertAll(snapshot.accounts)
+        // Parents before children, for the category self-reference.
+        categories.insertAll(snapshot.categories.sortedBy { it.parentId != null })
+        transactions.insertAll(snapshot.transactions)
+        budgets.insertAll(snapshot.budgets)
     }
 
     suspend fun wipeAll() = withContext(Dispatchers.IO) {

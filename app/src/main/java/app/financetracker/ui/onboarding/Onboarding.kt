@@ -39,6 +39,10 @@ import app.financetracker.data.LedgerRepository
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.AccountType
 import app.financetracker.domain.Money
+import androidx.compose.material3.AlertDialog
+import app.financetracker.ui.backup.BackupDialogs
+import app.financetracker.ui.backup.BackupViewModel
+import app.financetracker.ui.backup.rememberImportPicker
 import app.financetracker.ui.components.CurrencyPickerDialog
 import app.financetracker.ui.components.SelectorField
 import kotlinx.coroutines.launch
@@ -81,8 +85,21 @@ class OnboardingViewModel(
 }
 
 @Composable
-fun OnboardingScreen(onFinished: () -> Unit, vm: OnboardingViewModel = koinViewModel()) {
+fun OnboardingScreen(
+    onFinished: () -> Unit,
+    vm: OnboardingViewModel = koinViewModel(),
+    backupVm: BackupViewModel = koinViewModel(),
+) {
     var showPicker by remember { mutableStateOf(false) }
+    val pickBackup = rememberImportPicker(backupVm)
+    BackupDialogs(backupVm, onRestored = onFinished)
+    backupVm.message?.takeIf { backupVm.preview == null && backupVm.importUri == null }?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { backupVm.message = null },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { backupVm.message = null }) { Text("OK") } },
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -116,6 +133,8 @@ fun OnboardingScreen(onFinished: () -> Unit, vm: OnboardingViewModel = koinViewM
                     }
                 }
                 Button(onClick = { vm.step = 1 }, modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+                // New phone: bring everything back from a backup file instead of starting over.
+                TextButton(onClick = pickBackup, modifier = Modifier.fillMaxWidth()) { Text("Restore from a backup") }
             }
 
             else -> {

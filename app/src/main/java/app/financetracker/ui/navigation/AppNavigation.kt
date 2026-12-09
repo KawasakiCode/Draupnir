@@ -28,6 +28,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.financetracker.ui.accounts.AccountsScreen
+import app.financetracker.ui.backup.BackupScreen
 import app.financetracker.ui.budgets.BudgetsScreen
 import app.financetracker.ui.categories.CategoriesScreen
 import app.financetracker.ui.home.HomeScreen
@@ -49,6 +50,7 @@ import kotlinx.serialization.Serializable
 @Serializable object SettingsRoute
 @Serializable object AccountsRoute
 @Serializable object CategoriesRoute
+@Serializable object BackupRoute
 @Serializable data class EditTransactionRoute(val id: Long = 0L)
 
 // Report drill-downs carry the period they were opened from; categoryId -1 = uncategorised.
@@ -172,6 +174,7 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                 SettingsScreen(
                     onOpenAccounts = { navController.navigate(AccountsRoute) },
                     onOpenCategories = { navController.navigate(CategoriesRoute) },
+                    onOpenBackup = { navController.navigate(BackupRoute) },
                     onDataWiped = {
                         navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
                     },
@@ -179,6 +182,7 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
             }
             composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
             composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
+            composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
             composable<EditTransactionRoute> { entry ->
                 val route = entry.toRoute<EditTransactionRoute>()
                 EditTransactionScreen(id = route.id, onDone = { navController.popBackStack() })
