@@ -300,7 +300,11 @@ fun PasswordDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(onBack: () -> Unit, vm: BackupViewModel = koinViewModel()) {
+fun BackupScreen(
+    onBack: () -> Unit,
+    vm: BackupViewModel = koinViewModel(),
+    autoVm: AutoBackupViewModel = koinViewModel(),
+) {
     val snackbar = remember { SnackbarHostState() }
     var askExportPassword by remember { mutableStateOf(false) }
     val createFile = rememberLauncherForActivityResult(
@@ -312,6 +316,12 @@ fun BackupScreen(onBack: () -> Unit, vm: BackupViewModel = koinViewModel()) {
         vm.message?.let {
             snackbar.showSnackbar(it)
             vm.message = null
+        }
+    }
+    LaunchedEffect(autoVm.message) {
+        autoVm.message?.let {
+            snackbar.showSnackbar(it)
+            autoVm.message = null
         }
     }
 
@@ -360,6 +370,7 @@ fun BackupScreen(onBack: () -> Unit, vm: BackupViewModel = koinViewModel()) {
                     }
                 }
             }
+            AutoBackupSection(autoVm)
         }
     }
 

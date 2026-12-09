@@ -3,8 +3,10 @@ package app.financetracker.data.prefs
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.financetracker.backup.AutoBackupFrequency
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,6 +18,22 @@ data class AppSettings(
     val themeMode: ThemeMode,
 )
 
+/**
+ * Automatic backup setup. Device-specific, so it is not part of backup files: the folder
+ * permission and the Keystore-protected password only work on this phone.
+ */
+data class AutoBackupConfig(
+    val frequency: AutoBackupFrequency = AutoBackupFrequency.OFF,
+    /** Tree URI of the chosen folder, with a persisted read/write grant. */
+    val folderUri: String? = null,
+    /** Password encrypted by [app.financetracker.backup.PasswordVault]; never stored in plain text. */
+    val encryptedPassword: String? = null,
+    val lastSuccessAt: Long? = null,
+    val lastError: String? = null,
+) {
+    val isReady: Boolean get() = folderUri != null && encryptedPassword != null
+}
+
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
 class SettingsRepository(private val context: Context) {
@@ -24,6 +42,52 @@ class SettingsRepository(private val context: Context) {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val currency = stringPreferencesKey("currency")
         val theme = stringPreferencesKey("theme")
+        val autoFrequency = stringPreferencesKey("auto_backup_frequency")
+        val autoFolder = stringPreferencesKey("auto_backup_folder")
+        val autoPassword = stringPreferencesKey("auto_backup_password")
+        val autoLastSuccess = longPreferencesKey("auto_backup_last_success")
+        val autoLastError = stringPreferencesKey("auto_backup_last_error")
+    }
+
+    val autoBackup: Flow<AutoBackupConfig> = context.dataStore.data.map { p ->
+        AutoBackupConfig(
+            frequency = p[Keys.autoFrequency]?.let { runCatching { AutoBackupFrequency.valueOf(it) }.getOrNull() }
+                ?: AutoBackupFrequency.OFF,
+            folderUri = p[Keys.autoFolder],
+            encryptedPassword = p[Keys.autoPassword],
+            lastSuccessAt = p[Keys.autoLastSuccess],
+            lastError = p[Keys.autoLastError],
+        )
+    }
+
+    suspend fun setAutoBackupFrequency(frequency: AutoBackupFrequency) {
+        context.dataStore.edit { it[Keys.autoFrequency] = frequency.name }
+    }
+
+    // Changing the folder or password clears the last error: it described the old setup.
+    suspend fun setAutoBackupFolder(uri: String) {
+        context.dataStore.edit {
+            it[Keys.autoFolder] = uri
+            it.remove(Keys.autoLastError)
+        }
+    }
+
+    suspend fun setAutoBackupPassword(encrypted: String) {
+        context.dataStore.edit {
+            it[Keys.autoPassword] = encrypted
+            it.remove(Keys.autoLastError)
+        }
+    }
+
+    suspend fun recordAutoBackupSuccess(at: Long) {
+        context.dataStore.edit {
+            it[Keys.autoLastSuccess] = at
+            it.remove(Keys.autoLastError)
+        }
+    }
+
+    suspend fun recordAutoBackupError(message: String) {
+        context.dataStore.edit { it[Keys.autoLastError] = message }
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->

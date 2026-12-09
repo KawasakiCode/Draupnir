@@ -1,6 +1,10 @@
 package app.financetracker.di
 
+import app.financetracker.backup.AutoBackupRunner
+import app.financetracker.backup.AutoBackupScheduler
 import app.financetracker.backup.BackupManager
+import app.financetracker.backup.PasswordVault
+import app.financetracker.ui.backup.AutoBackupViewModel
 import app.financetracker.data.LedgerRepository
 import app.financetracker.ui.backup.BackupViewModel
 import app.financetracker.data.db.AppDatabase
@@ -27,7 +31,11 @@ val appModule = module {
     single { LedgerRepository(get()) }
     single { SettingsRepository(androidContext()) }
     single { BackupManager(androidContext(), get(), get()) }
+    single { PasswordVault() }
+    single { AutoBackupRunner(androidContext(), get(), get(), get()) }
+    single { AutoBackupScheduler(androidContext()) }
     viewModelOf(::BackupViewModel)
+    viewModel { AutoBackupViewModel(androidContext(), get(), get(), get(), get()) }
 
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::HomeViewModel)

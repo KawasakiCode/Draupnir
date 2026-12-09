@@ -82,6 +82,8 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.datastore.preferences)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.documentfile)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
