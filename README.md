@@ -30,8 +30,23 @@ A private, offline personal finance tracker for Android.
     first-launch screen); import previews the backup and warns before replacing everything
   - automatic backups to a chosen folder daily, weekly, monthly, every 3 months or yearly,
     keeping the newest 5
+- App lock with the phone's own fingerprint, face or screen lock: locks immediately or after
+  30 seconds, 1 minute or 5 minutes in the background, and hides the app's preview in recent
+  apps (Android 13+)
 
-Planned next: app lock, recurring transactions, CSV export.
+Planned next: recurring transactions, CSV export.
+
+## App lock
+
+The app never sees a fingerprint, face or PIN. It asks Android's system prompt
+(`androidx.biometric`, allowing `BIOMETRIC_WEAK` with the device PIN, pattern or password as
+fallback), Android checks the input in secure hardware against what was enrolled in the phone's
+settings, and the app only learns whether it matched. There is no separate app PIN to forget.
+
+The lock is a gate in the user interface, not encryption: it stops someone who picks up an
+unlocked phone, but the database itself is not encrypted. If the phone's screen lock is removed
+after app lock was turned on, the app turns the lock off rather than shutting the owner out;
+removing a screen lock requires its current PIN, so this gives nobody new access.
 
 ## Backup file format
 
@@ -69,9 +84,11 @@ Or open the project in Android Studio and press Run.
 
 ```
 app/src/main/java/app/financetracker/
+├── backup/       Backup encryption, file format, export/import and automatic backups
 ├── data/         Room database, DAOs, DataStore settings, repository, default data
 ├── domain/       Pure Kotlin: money parsing/formatting, enums, date helpers
 ├── di/           Koin module
+├── security/     App lock state and the system fingerprint/screen lock prompt
 └── ui/           Compose screens, one package per feature, plus theme/navigation/components
 ```
 
