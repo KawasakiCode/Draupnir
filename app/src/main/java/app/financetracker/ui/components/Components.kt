@@ -28,6 +28,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -47,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.financetracker.data.db.TransactionDetails
 import app.financetracker.domain.Money
+import app.financetracker.domain.Period
+import app.financetracker.domain.PeriodKind
 import app.financetracker.domain.TransactionType
 import app.financetracker.domain.label
 import app.financetracker.ui.theme.expenseColor
@@ -75,6 +80,41 @@ fun MonthSwitcher(month: YearMonth, onMonthChange: (YearMonth) -> Unit, modifier
             enabled = month < YearMonth.now(),
         ) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+        }
+    }
+}
+
+/** Month / Year / All time selector with previous and next arrows. */
+@Composable
+fun PeriodSwitcher(period: Period, onChange: (Period) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        val kinds = PeriodKind.entries
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            kinds.forEachIndexed { i, k ->
+                SegmentedButton(
+                    selected = period.kind == k,
+                    onClick = { onChange(period.copy(kind = k)) },
+                    shape = SegmentedButtonDefaults.itemShape(i, kinds.size),
+                    icon = {},
+                ) { Text(k.label, maxLines = 1) }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = { onChange(period.previous()) }, enabled = period.canGoBack) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous")
+            }
+            Text(
+                text = period.label,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { onChange(period.next()) }, enabled = period.canGoForward) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next")
+            }
         }
     }
 }

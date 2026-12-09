@@ -42,12 +42,13 @@ import app.financetracker.data.db.CategorySpend
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.DayRange
 import app.financetracker.domain.Money
+import app.financetracker.domain.Period
+import app.financetracker.domain.PeriodKind
 import app.financetracker.domain.TransactionType
-import app.financetracker.domain.dayRange
 import app.financetracker.domain.shortLabel
 import app.financetracker.ui.components.EmojiBadge
 import app.financetracker.ui.components.EmptyState
-import app.financetracker.ui.components.MonthSwitcher
+import app.financetracker.ui.components.PeriodSwitcher
 import app.financetracker.ui.components.SectionCard
 import app.financetracker.ui.components.StatColumn
 import app.financetracker.ui.components.StatRow
@@ -70,7 +71,7 @@ data class MonthBar(val month: YearMonth, val income: Long, val expense: Long)
 
 data class ReportsState(
     val currency: String = "EUR",
-    val month: YearMonth = YearMonth.now(),
+    val period: Period = Period(),
     val totals: PeriodTotals = PeriodTotals(),
     val spending: List<CategorySpend> = emptyList(),
     val trend: List<MonthBar> = emptyList(),
@@ -80,14 +81,22 @@ data class ReportsState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportsViewModel(repo: LedgerRepository, settings: SettingsRepository) : ViewModel() {
-    private val month = MutableStateFlow(YearMonth.now())
+    private val period = MutableStateFlow(Period())
 
-    /** Income and expenses for the selected month and the five before it. */
-    private val trend = month.flatMapLatest { m ->
-        val first = m.minusMonths(5)
-        repo.dailyTotals(DayRange(first.atDay(1).toEpochDay(), m.atEndOfMonth().toEpochDay())).map { days ->
+    /**
+     * Monthly income and expenses for the trend chart: the selected month and the five before
+     * it, the twelve months of the selected year, or the last twelve months for all time.
+     */
+    private val trend = period.flatMapLatest { p ->
+        val (first, count) = when (p.kind) {
+            PeriodKind.MONTH -> p.anchor.minusMonths(5) to 6
+            PeriodKind.YEAR -> YearMonth.of(p.anchor.year, 1) to 12
+            PeriodKind.ALL -> YearMonth.now().minusMonths(11) to 12
+        }
+        val last = first.plusMonths(count - 1L)
+        repo.dailyTotals(DayRange(first.atDay(1).toEpochDay(), last.atEndOfMonth().toEpochDay())).map { days ->
             val byMonth = days.groupBy { YearMonth.from(LocalDate.ofEpochDay(it.epochDay)) }
-            (0..5).map { i ->
+            (0 until count).map { i ->
                 val ym = first.plusMonths(i.toLong())
                 val list = byMonth[ym].orEmpty()
                 MonthBar(
@@ -101,14 +110,14 @@ class ReportsViewModel(repo: LedgerRepository, settings: SettingsRepository) : V
 
     val state: StateFlow<ReportsState> = combine(
         settings.currency,
-        month,
-        month.flatMapLatest { repo.totals(it.dayRange()) },
-        month.flatMapLatest { repo.categorySpend(it.dayRange()) },
+        period,
+        period.flatMapLatest { repo.totals(it.range) },
+        period.flatMapLatest { repo.categorySpend(it.range) },
         trend,
-    ) { c, m, t, s, tr -> ReportsState(c, m, t, s, tr) }
+    ) { c, p, t, s, tr -> ReportsState(c, p, t, s, tr) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportsState())
 
-    fun setMonth(m: YearMonth) { month.value = m }
+    fun setPeriod(p: Period) { period.value = p }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +132,7 @@ fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { MonthSwitcher(state.month, vm::setMonth) }
+            item { PeriodSwitcher(state.period, vm::setPeriod, Modifier.padding(top = 4.dp)) }
             item {
                 SectionCard(title = "Summary") {
                     StatRow {
@@ -142,7 +151,7 @@ fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
             item {
                 SectionCard(title = "Spending by category") {
                     if (state.spending.isEmpty()) {
-                        EmptyState("No expenses this month.")
+                        EmptyState("No expenses in this period.")
                     } else {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -162,7 +171,12 @@ fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
                 }
             }
             item {
-                SectionCard(title = "Income vs expenses, 6 months") {
+                val trendTitle = when (state.period.kind) {
+                    PeriodKind.MONTH -> "Income vs expenses, 6 months"
+                    PeriodKind.YEAR -> "Income vs expenses, ${state.period.anchor.year}"
+                    PeriodKind.ALL -> "Income vs expenses, last 12 months"
+                }
+                SectionCard(title = trendTitle) {
                     Column(Modifier.padding(16.dp)) {
                         TrendBars(state.trend, Modifier.fillMaxWidth().height(160.dp))
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
