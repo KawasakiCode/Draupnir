@@ -23,7 +23,7 @@ A private, offline personal finance tracker for Android.
   - tap a category to see the names inside it, or a name to see its total, count, average and
     transactions
   - income vs expenses over time
-- Light, dark and Material You themes
+- Light and dark appearance in an Apple-inspired design with Liquid Glass bars, sheets and alerts
 - Currency relabeling (changes the symbol only, never converts amounts)
 - Encrypted backups:
   - export to any location the system file picker offers, import on any phone (also from the
@@ -48,6 +48,24 @@ unlocked phone, but the database itself is not encrypted. If the phone's screen 
 after app lock was turned on, the app turns the lock off rather than shutting the owner out;
 removing a screen lock requires its current PIN, so this gives nobody new access.
 
+## Design
+
+The interface follows Apple's design language rather than Material. Everything is defined
+once under `ui/theme` and `ui/design`, and screens only combine those pieces:
+
+- **Colours** (`Theme.kt`): Apple's semantic system colours (label, secondary label, grouped
+  background, fills, separators) for light and dark.
+- **Type** (`Type.kt`): Apple's text styles (Large Title 34 down to Caption 11), set in
+  [Inter](https://rsms.me/inter/) with its optical-size axis, since SF Pro may not ship in an
+  Android app.
+- **Motion** (`Motion.kt`): four springs, described like Apple's (response and damping), plus
+  one ease curve for fades. Navigation, sheets, controls and charts all use them.
+- **Shapes** (`Shapes.kt`): continuous ("squircle") corners everywhere.
+- **Glass** (`Glass.kt`): the tab bar, navigation buttons, sheets, alerts and toasts blur and
+  bend the content beneath them, using the open-source
+  [backdrop](https://github.com/Kyant0/AndroidLiquidGlass) library. Blur needs Android 12 and
+  the lens needs Android 13; older phones get a frosted tint instead.
+
 ## Backup file format
 
 Backups (`.ftbackup`) are encrypted with a password that is never stored in the file:
@@ -64,7 +82,8 @@ with the password can decrypt a backup with standard tools; without it, nobody c
 
 ## Tech stack
 
-Kotlin · Jetpack Compose (Material 3) · Room · DataStore · Koin · Navigation Compose · Coroutines/Flow
+Kotlin · Jetpack Compose · Room · DataStore · Koin · Navigation Compose · Coroutines/Flow ·
+backdrop (Liquid Glass) · Inter (SIL Open Font License)
 
 Every dependency is open source and works offline (F-Droid compatible).
 
@@ -89,7 +108,10 @@ app/src/main/java/app/financetracker/
 ├── domain/       Pure Kotlin: money parsing/formatting, enums, date helpers
 ├── di/           Koin module
 ├── security/     App lock state and the system fingerprint/screen lock prompt
-└── ui/           Compose screens, one package per feature, plus theme/navigation/components
+└── ui/           Compose screens, one package per feature
+    ├── theme/    Colours, type, motion and shapes: the only place they are defined
+    ├── design/   Shared building blocks: screens, lists, controls, glass, sheets, alerts
+    └── navigation/  Routes, transitions and the tab bar
 ```
 
 Money is always stored as `Long` minor units (cents). Never use `Float`/`Double` for amounts.
