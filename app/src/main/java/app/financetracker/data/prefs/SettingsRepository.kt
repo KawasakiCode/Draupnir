@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.financetracker.backup.AutoBackupFrequency
+import app.financetracker.security.LockTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -16,6 +17,9 @@ data class AppSettings(
     val onboardingDone: Boolean,
     val currencyCode: String,
     val themeMode: ThemeMode,
+    /** Device-specific like automatic backups: not part of backup files. */
+    val appLockEnabled: Boolean = false,
+    val lockTimeout: LockTimeout = LockTimeout.IMMEDIATELY,
 )
 
 /**
@@ -47,6 +51,8 @@ class SettingsRepository(private val context: Context) {
         val autoPassword = stringPreferencesKey("auto_backup_password")
         val autoLastSuccess = longPreferencesKey("auto_backup_last_success")
         val autoLastError = stringPreferencesKey("auto_backup_last_error")
+        val appLock = booleanPreferencesKey("app_lock")
+        val lockTimeout = stringPreferencesKey("lock_timeout")
     }
 
     val autoBackup: Flow<AutoBackupConfig> = context.dataStore.data.map { p ->
@@ -95,6 +101,9 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = p[Keys.onboardingDone] ?: false,
             currencyCode = p[Keys.currency] ?: "EUR",
             themeMode = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
+            appLockEnabled = p[Keys.appLock] ?: false,
+            lockTimeout = p[Keys.lockTimeout]?.let { runCatching { LockTimeout.valueOf(it) }.getOrNull() }
+                ?: LockTimeout.IMMEDIATELY,
         )
     }
 
@@ -113,6 +122,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setTheme(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.theme] = mode.name }
+    }
+
+    suspend fun setAppLockEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.appLock] = enabled }
+    }
+
+    suspend fun setLockTimeout(timeout: LockTimeout) {
+        context.dataStore.edit { it[Keys.lockTimeout] = timeout.name }
     }
 
     /** Applies the settings from a restored backup and marks setup as done. */

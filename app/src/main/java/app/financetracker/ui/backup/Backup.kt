@@ -1,7 +1,7 @@
 package app.financetracker.ui.backup
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
+import app.financetracker.security.rememberPickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -167,7 +167,7 @@ class BackupViewModel(private val manager: BackupManager) : ViewModel() {
 /** Returns a function that opens the file picker to start an import. */
 @Composable
 fun rememberImportPicker(vm: BackupViewModel): () -> Unit {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { vm.fileChosen(it) }
+    val launcher = rememberPickerLauncher(ActivityResultContracts.OpenDocument()) { vm.fileChosen(it) }
     return { launcher.launch(arrayOf("*/*")) }
 }
 
@@ -307,7 +307,7 @@ fun BackupScreen(
 ) {
     val snackbar = remember { SnackbarHostState() }
     var askExportPassword by remember { mutableStateOf(false) }
-    val createFile = rememberLauncherForActivityResult(
+    val createFile = rememberPickerLauncher(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { vm.export(it) }
     val pickImport = rememberImportPicker(vm)

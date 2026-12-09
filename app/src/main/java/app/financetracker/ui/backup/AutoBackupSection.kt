@@ -3,7 +3,7 @@ package app.financetracker.ui.backup
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
+import app.financetracker.security.rememberPickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -135,7 +135,7 @@ fun AutoBackupSection(vm: AutoBackupViewModel) {
     val config by vm.config.collectAsStateWithLifecycle()
     var pickFrequency by remember { mutableStateOf(false) }
     var askPassword by remember { mutableStateOf(false) }
-    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { vm.folderChosen(it) }
+    val pickFolder = rememberPickerLauncher(ActivityResultContracts.OpenDocumentTree()) { vm.folderChosen(it) }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

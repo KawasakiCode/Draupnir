@@ -9,6 +9,7 @@ import app.financetracker.data.LedgerRepository
 import app.financetracker.ui.backup.BackupViewModel
 import app.financetracker.data.db.AppDatabase
 import app.financetracker.data.prefs.SettingsRepository
+import app.financetracker.security.AppLock
 import app.financetracker.ui.accounts.AccountsViewModel
 import app.financetracker.ui.budgets.BudgetsViewModel
 import app.financetracker.ui.categories.CategoriesViewModel
@@ -21,6 +22,7 @@ import app.financetracker.ui.reports.ReportsViewModel
 import app.financetracker.ui.settings.SettingsViewModel
 import app.financetracker.ui.transactions.EditTransactionViewModel
 import app.financetracker.ui.transactions.TransactionsViewModel
+import android.os.SystemClock
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
@@ -34,6 +36,7 @@ val appModule = module {
     single { PasswordVault() }
     single { AutoBackupRunner(androidContext(), get(), get(), get()) }
     single { AutoBackupScheduler(androidContext()) }
+    single { AppLock { SystemClock.elapsedRealtime() } }
     viewModelOf(::BackupViewModel)
     viewModel { AutoBackupViewModel(androidContext(), get(), get(), get(), get()) }
 

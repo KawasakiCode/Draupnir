@@ -84,6 +84,8 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
 
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)

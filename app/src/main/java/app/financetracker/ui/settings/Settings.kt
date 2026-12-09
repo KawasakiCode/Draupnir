@@ -1,5 +1,8 @@
 package app.financetracker.ui.settings
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +19,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +29,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -35,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -45,6 +51,11 @@ import app.financetracker.data.prefs.AppSettings
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.data.prefs.ThemeMode
 import app.financetracker.domain.Money
+import app.financetracker.security.AuthOutcome
+import app.financetracker.security.LockAvailability
+import app.financetracker.security.LockTimeout
+import app.financetracker.security.lockAvailability
+import app.financetracker.security.rememberAuthenticator
 import app.financetracker.ui.components.CurrencyPickerDialog
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -70,6 +81,11 @@ class SettingsViewModel(
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
 
+    /** Only call after a successful check: turning the lock on or off both need one. */
+    fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
+
+    fun setLockTimeout(timeout: LockTimeout) = viewModelScope.launch { settings.setLockTimeout(timeout) }
+
     fun wipeAll(onDone: () -> Unit) = viewModelScope.launch {
         repo.wipeAll()
         settings.reset()
@@ -92,6 +108,30 @@ fun SettingsScreen(
     var pendingCurrency by remember { mutableStateOf<String?>(null) }
     var pickTheme by remember { mutableStateOf(false) }
     var wipeStep by remember { mutableStateOf(0) }
+    var pickLockTimeout by remember { mutableStateOf(false) }
+    var needScreenLock by remember { mutableStateOf(false) }
+    var lockError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    // Turning the lock off needs the same check as unlocking, so someone handed the phone
+    // with the app open cannot simply switch it off for later.
+    val authenticate = rememberAuthenticator { outcome ->
+        when (outcome) {
+            AuthOutcome.Success -> vm.setAppLockEnabled(!s.appLockEnabled)
+            AuthOutcome.Cancelled -> Unit
+            is AuthOutcome.Failed -> lockError = outcome.message
+        }
+    }
+    val toggleLock = {
+        when {
+            s.appLockEnabled -> authenticate("Turn off app lock")
+            else -> when (lockAvailability(context)) {
+                LockAvailability.READY -> authenticate("Turn on app lock")
+                LockAvailability.NO_SCREEN_LOCK -> needScreenLock = true
+                LockAvailability.UNAVAILABLE -> lockError = "Android could not check your fingerprint or screen lock."
+            }
+        }
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
@@ -108,7 +148,17 @@ fun SettingsScreen(
 
             SectionHeader("Data & security")
             SettingRow(Icons.Outlined.Backup, "Backup & restore", "Password-protected backup files", onClick = onOpenBackup)
-            SettingRow(Icons.Outlined.Fingerprint, "App lock", "Coming soon: PIN or fingerprint", enabled = false)
+            SettingRow(
+                Icons.Outlined.Fingerprint,
+                "App lock",
+                if (s.appLockEnabled) "Fingerprint, face or screen lock needed to open the app"
+                else "Ask for your fingerprint, face or screen lock",
+                onClick = toggleLock,
+                trailing = { Switch(checked = s.appLockEnabled, onCheckedChange = null) },
+            )
+            if (s.appLockEnabled) {
+                SettingRow(Icons.Outlined.Timer, "Lock after leaving the app", s.lockTimeout.label, onClick = { pickLockTimeout = true })
+            }
             SettingRow(
                 Icons.Outlined.DeleteForever,
                 "Erase all data",
@@ -184,6 +234,68 @@ fun SettingsScreen(
         )
     }
 
+    if (pickLockTimeout) {
+        AlertDialog(
+            onDismissRequest = { pickLockTimeout = false },
+            title = { Text("Lock after leaving the app") },
+            text = {
+                Column {
+                    LockTimeout.entries.forEach { timeout ->
+                        ListItem(
+                            modifier = Modifier.selectable(selected = s.lockTimeout == timeout) {
+                                vm.setLockTimeout(timeout)
+                                pickLockTimeout = false
+                            },
+                            leadingContent = { RadioButton(selected = s.lockTimeout == timeout, onClick = null) },
+                            headlineContent = { Text(timeout.label) },
+                        )
+                    }
+                    Text(
+                        "The app always locks when it is closed or the phone restarts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pickLockTimeout = false }) { Text("Close") } },
+        )
+    }
+
+    if (needScreenLock) {
+        AlertDialog(
+            onDismissRequest = { needScreenLock = false },
+            title = { Text("Set a screen lock first") },
+            text = {
+                Text(
+                    "App lock uses your phone's own fingerprint, face or screen lock. This phone has no PIN, " +
+                        "pattern or password set, so there is nothing to check against.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    needScreenLock = false
+                    try {
+                        context.startActivity(Intent(AndroidSettings.ACTION_SECURITY_SETTINGS))
+                    } catch (_: ActivityNotFoundException) {
+                        context.startActivity(Intent(AndroidSettings.ACTION_SETTINGS))
+                    }
+                }) { Text("Open phone settings") }
+            },
+            dismissButton = { TextButton(onClick = { needScreenLock = false }) { Text("Cancel") } },
+        )
+    }
+
+    lockError?.let {
+        AlertDialog(
+            onDismissRequest = { lockError = null },
+            title = { Text("App lock") },
+            text = { Text(it) },
+            confirmButton = { TextButton(onClick = { lockError = null }) { Text("OK") } },
+        )
+    }
+
     if (wipeStep > 0) {
         AlertDialog(
             onDismissRequest = { wipeStep = 0 },
@@ -231,15 +343,15 @@ private fun SettingRow(
     icon: ImageVector,
     title: String,
     subtitle: String,
-    enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val alpha = if (enabled) 1f else 0.5f
     ListItem(
-        modifier = if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier,
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) },
-        headlineContent = { Text(title, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha)) },
-        supportingContent = { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)) },
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = trailing,
     )
     HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 }
