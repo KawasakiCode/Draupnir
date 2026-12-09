@@ -2,6 +2,10 @@ package app.financetracker.ui.reports
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +43,7 @@ import androidx.lifecycle.viewModelScope
 import app.financetracker.data.LedgerRepository
 import app.financetracker.data.PeriodTotals
 import app.financetracker.data.db.CategorySpend
+import app.financetracker.data.db.NameSpend
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.DayRange
 import app.financetracker.domain.Money
@@ -69,14 +74,21 @@ import kotlin.math.roundToInt
 
 data class MonthBar(val month: YearMonth, val income: Long, val expense: Long)
 
+enum class GroupBy(val label: String) { CATEGORY("Category"), NAME("Name") }
+
 data class ReportsState(
     val currency: String = "EUR",
     val period: Period = Period(),
     val totals: PeriodTotals = PeriodTotals(),
     val spending: List<CategorySpend> = emptyList(),
+    val names: List<NameSpend> = emptyList(),
+    val groupBy: GroupBy = GroupBy.CATEGORY,
     val trend: List<MonthBar> = emptyList(),
 ) {
     val totalSpent: Long get() = spending.sumOf { it.total }
+
+    /** Category totals by id (null = uncategorised), to show a name's share of its category. */
+    val categoryTotals: Map<Long?, Long> get() = spending.associate { it.categoryId to it.total }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -108,21 +120,28 @@ class ReportsViewModel(repo: LedgerRepository, settings: SettingsRepository) : V
         }
     }
 
+    private val groupBy = MutableStateFlow(GroupBy.CATEGORY)
+
     val state: StateFlow<ReportsState> = combine(
-        settings.currency,
-        period,
+        combine(settings.currency, period, groupBy) { c, p, g -> Triple(c, p, g) },
         period.flatMapLatest { repo.totals(it.range) },
         period.flatMapLatest { repo.categorySpend(it.range) },
+        period.flatMapLatest { repo.nameSpend(it.range) },
         trend,
-    ) { c, p, t, s, tr -> ReportsState(c, p, t, s, tr) }
+    ) { (c, p, g), t, s, n, tr -> ReportsState(c, p, t, s, n, g, tr) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReportsState())
 
     fun setPeriod(p: Period) { period.value = p }
+    fun setGroupBy(g: GroupBy) { groupBy.value = g }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
+fun ReportsScreen(
+    onOpenCategory: (categoryId: Long, period: Period) -> Unit,
+    onOpenName: (name: String, categoryId: Long, period: Period) -> Unit,
+    vm: ReportsViewModel = koinViewModel(),
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val currency = state.currency
 
@@ -149,10 +168,20 @@ fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
                 }
             }
             item {
-                SectionCard(title = "Spending by category") {
+                SectionCard(title = "Spending") {
+                    val groups = GroupBy.entries
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        groups.forEachIndexed { i, g ->
+                            SegmentedButton(
+                                selected = state.groupBy == g,
+                                onClick = { vm.setGroupBy(g) },
+                                shape = SegmentedButtonDefaults.itemShape(i, groups.size),
+                            ) { Text("By ${g.label.lowercase()}") }
+                        }
+                    }
                     if (state.spending.isEmpty()) {
                         EmptyState("No expenses in this period.")
-                    } else {
+                    } else if (state.groupBy == GroupBy.CATEGORY) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                 Donut(state.spending, Modifier.size(200.dp))
@@ -165,7 +194,25 @@ fun ReportsScreen(vm: ReportsViewModel = koinViewModel()) {
                                     )
                                 }
                             }
-                            state.spending.forEach { s -> CategoryLegendRow(s, state.totalSpent, currency) }
+                            state.spending.forEach { s ->
+                                CategoryLegendRow(s, state.totalSpent, currency) {
+                                    onOpenCategory(s.categoryId ?: UNCATEGORISED, state.period)
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            "Same names are added up. Tap one to see its share of its category.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        )
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            state.names.forEach { n ->
+                                NameRow(n, state.categoryTotals[n.categoryId] ?: 0, state.totalSpent, currency) {
+                                    onOpenName(n.name, n.categoryId ?: UNCATEGORISED, state.period)
+                                }
+                            }
                         }
                     }
                 }
@@ -227,11 +274,42 @@ private fun Donut(slices: List<CategorySpend>, modifier: Modifier) {
     }
 }
 
+/** One name in the "By name" list: total, count, share of its category and of all spending. */
 @Composable
-private fun CategoryLegendRow(s: CategorySpend, total: Long, currency: String) {
+private fun NameRow(n: NameSpend, categoryTotal: Long, allTotal: Long, currency: String, onClick: () -> Unit) {
+    val color = Color(n.color ?: 0xFF9E9E9E)
+    Column(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EmojiBadge(n.emoji ?: "❓", color, size = 30)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text(displayName(n.name), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "${n.count}× · ${percent(n.total, categoryTotal)} of ${n.categoryName ?: "Uncategorised"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Money.format(n.total, currency), fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${percent(n.total, allTotal)} of all",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Box(Modifier.padding(start = 40.dp)) { Bar(share(n.total, allTotal), color) }
+    }
+}
+
+@Composable
+private fun CategoryLegendRow(s: CategorySpend, total: Long, currency: String, onClick: () -> Unit) {
     val fraction = if (total > 0) s.total.toFloat() / total else 0f
     val color = Color(s.color ?: 0xFF9E9E9E)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EmojiBadge(s.emoji ?: "❓", color, size = 30)
             Text(s.name ?: "Uncategorised", modifier = Modifier.padding(start = 10.dp).weight(1f))

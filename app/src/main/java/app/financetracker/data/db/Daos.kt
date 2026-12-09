@@ -8,6 +8,16 @@ import androidx.room.Upsert
 import app.financetracker.domain.CategoryKind
 import kotlinx.coroutines.flow.Flow
 
+/** Shared SELECT for [TransactionDetails]: a transaction plus its account and category names. */
+private const val TX_DETAILS = """
+    SELECT t.*, a.name AS accountName, ta.name AS toAccountName,
+           c.name AS categoryName, c.emoji AS categoryEmoji, c.color AS categoryColor
+    FROM transactions t
+    JOIN accounts a ON a.id = t.accountId
+    LEFT JOIN accounts ta ON ta.id = t.toAccountId
+    LEFT JOIN categories c ON c.id = t.categoryId
+"""
+
 @Dao
 interface AccountDao {
     /** Balance = opening balance + income − expenses − transfers out + transfers in. */
@@ -144,6 +154,41 @@ interface TransactionDao {
         """,
     )
     fun observeDailyTotals(from: Long, to: Long): Flow<List<DailyTotal>>
+
+    /** Expenses grouped by name and category, biggest first. */
+    @Query(
+        """
+        SELECT TRIM(t.payee) AS name, t.categoryId AS categoryId, c.name AS categoryName,
+               c.emoji AS emoji, c.color AS color, SUM(t.amount) AS total, COUNT(*) AS count
+        FROM transactions t
+        LEFT JOIN categories c ON c.id = t.categoryId
+        WHERE t.type = 'EXPENSE' AND t.epochDay BETWEEN :from AND :to
+        GROUP BY LOWER(TRIM(t.payee)), t.categoryId
+        ORDER BY total DESC
+        """,
+    )
+    fun observeNameSpend(from: Long, to: Long): Flow<List<NameSpend>>
+
+    /** Transactions in one category; [categoryId] -1 means uncategorised expenses. */
+    @Query(
+        TX_DETAILS + """
+        WHERE t.epochDay BETWEEN :from AND :to
+          AND ((:categoryId = -1 AND t.categoryId IS NULL AND t.type = 'EXPENSE') OR t.categoryId = :categoryId)
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeByCategory(categoryId: Long, from: Long, to: Long): Flow<List<TransactionDetails>>
+
+    /** Expenses with one name (case-insensitive) in one category; -1 means uncategorised. */
+    @Query(
+        TX_DETAILS + """
+        WHERE t.epochDay BETWEEN :from AND :to AND t.type = 'EXPENSE'
+          AND LOWER(TRIM(t.payee)) = LOWER(TRIM(:name))
+          AND ((:categoryId = -1 AND t.categoryId IS NULL) OR t.categoryId = :categoryId)
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeByName(name: String, categoryId: Long, from: Long, to: Long): Flow<List<TransactionDetails>>
 
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?

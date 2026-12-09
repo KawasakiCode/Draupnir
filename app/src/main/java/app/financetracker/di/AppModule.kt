@@ -8,6 +8,9 @@ import app.financetracker.ui.budgets.BudgetsViewModel
 import app.financetracker.ui.categories.CategoriesViewModel
 import app.financetracker.ui.home.HomeViewModel
 import app.financetracker.ui.onboarding.OnboardingViewModel
+import app.financetracker.domain.Period
+import app.financetracker.ui.reports.CategoryDetailViewModel
+import app.financetracker.ui.reports.NameDetailViewModel
 import app.financetracker.ui.reports.ReportsViewModel
 import app.financetracker.ui.settings.SettingsViewModel
 import app.financetracker.ui.transactions.EditTransactionViewModel
@@ -31,4 +34,6 @@ val appModule = module {
     viewModelOf(::ReportsViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::CategoriesViewModel)
+    viewModel { (id: Long, period: Period) -> CategoryDetailViewModel(id, period, get(), get()) }
+    viewModel { (name: String, id: Long, period: Period) -> NameDetailViewModel(name, id, period, get(), get()) }
 }

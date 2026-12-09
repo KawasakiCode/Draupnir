@@ -32,6 +32,9 @@ import app.financetracker.ui.budgets.BudgetsScreen
 import app.financetracker.ui.categories.CategoriesScreen
 import app.financetracker.ui.home.HomeScreen
 import app.financetracker.ui.onboarding.OnboardingScreen
+import app.financetracker.domain.Period
+import app.financetracker.ui.reports.CategoryDetailScreen
+import app.financetracker.ui.reports.NameDetailScreen
 import app.financetracker.ui.reports.ReportsScreen
 import app.financetracker.ui.settings.SettingsScreen
 import app.financetracker.ui.transactions.EditTransactionScreen
@@ -47,6 +50,26 @@ import kotlinx.serialization.Serializable
 @Serializable object AccountsRoute
 @Serializable object CategoriesRoute
 @Serializable data class EditTransactionRoute(val id: Long = 0L)
+
+// Report drill-downs carry the period they were opened from; categoryId -1 = uncategorised.
+@Serializable data class CategoryDetailRoute(val categoryId: Long, val periodKind: String, val year: Int, val month: Int) {
+    val period: Period get() = Period.of(periodKind, year, month)
+}
+
+@Serializable data class NameDetailRoute(
+    val name: String,
+    val categoryId: Long,
+    val periodKind: String,
+    val year: Int,
+    val month: Int,
+) {
+    val period: Period get() = Period.of(periodKind, year, month)
+}
+
+private fun categoryRoute(id: Long, p: Period) = CategoryDetailRoute(id, p.kind.name, p.anchor.year, p.anchor.monthValue)
+
+private fun nameRoute(name: String, id: Long, p: Period) =
+    NameDetailRoute(name, id, p.kind.name, p.anchor.year, p.anchor.monthValue)
 
 private data class TopLevelDestination(val route: Any, val label: String, val icon: ImageVector)
 
@@ -119,7 +142,32 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                 )
             }
             composable<BudgetsRoute> { BudgetsScreen() }
-            composable<ReportsRoute> { ReportsScreen() }
+            composable<ReportsRoute> {
+                ReportsScreen(
+                    onOpenCategory = { id, p -> navController.navigate(categoryRoute(id, p)) },
+                    onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
+                )
+            }
+            composable<CategoryDetailRoute> { entry ->
+                val route = entry.toRoute<CategoryDetailRoute>()
+                CategoryDetailScreen(
+                    categoryId = route.categoryId,
+                    initialPeriod = route.period,
+                    onBack = { navController.popBackStack() },
+                    onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
+                    onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                )
+            }
+            composable<NameDetailRoute> { entry ->
+                val route = entry.toRoute<NameDetailRoute>()
+                NameDetailScreen(
+                    name = route.name,
+                    categoryId = route.categoryId,
+                    initialPeriod = route.period,
+                    onBack = { navController.popBackStack() },
+                    onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                )
+            }
             composable<SettingsRoute> {
                 SettingsScreen(
                     onOpenAccounts = { navController.navigate(AccountsRoute) },

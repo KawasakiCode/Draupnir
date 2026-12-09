@@ -8,6 +8,7 @@ import app.financetracker.data.db.BudgetEntity
 import app.financetracker.data.db.CategoryEntity
 import app.financetracker.data.db.CategorySpend
 import app.financetracker.data.db.DailyTotal
+import app.financetracker.data.db.NameSpend
 import app.financetracker.data.db.TransactionDetails
 import app.financetracker.data.db.TransactionEntity
 import app.financetracker.domain.AccountType
@@ -99,6 +100,17 @@ class LedgerRepository(private val db: AppDatabase) {
 
     fun categorySpend(range: DayRange): Flow<List<CategorySpend>> =
         transactions.observeCategorySpend(range.from, range.to)
+
+    fun nameSpend(range: DayRange): Flow<List<NameSpend>> =
+        transactions.observeNameSpend(range.from, range.to)
+
+    /** [categoryId] -1 means uncategorised expenses. */
+    fun transactionsInCategory(categoryId: Long, range: DayRange): Flow<List<TransactionDetails>> =
+        transactions.observeByCategory(categoryId, range.from, range.to)
+
+    /** Expenses with [name] (case-insensitive) in [categoryId]; -1 means uncategorised. */
+    fun transactionsWithName(name: String, categoryId: Long, range: DayRange): Flow<List<TransactionDetails>> =
+        transactions.observeByName(name, categoryId, range.from, range.to)
 
     fun dailyTotals(range: DayRange): Flow<List<DailyTotal>> =
         transactions.observeDailyTotals(range.from, range.to)

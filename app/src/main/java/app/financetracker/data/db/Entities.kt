@@ -134,6 +134,20 @@ data class CategorySpend(
     val total: Long,
 )
 
+/**
+ * Spending grouped by transaction name (e.g. every "Monster") within one category.
+ * Names match case-insensitively and ignore surrounding spaces.
+ */
+data class NameSpend(
+    val name: String,
+    val categoryId: Long?,
+    val categoryName: String?,
+    val emoji: String?,
+    val color: Long?,
+    val total: Long,
+    val count: Int,
+)
+
 data class DailyTotal(val epochDay: Long, val type: TransactionType, val total: Long)
 
 data class BudgetWithCategory(

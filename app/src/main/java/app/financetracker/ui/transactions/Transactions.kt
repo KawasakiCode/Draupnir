@@ -134,7 +134,7 @@ fun TransactionsScreen(
                 OutlinedTextField(
                     value = state.query,
                     onValueChange = vm::setQuery,
-                    placeholder = { Text("Search payee, note or category") },
+                    placeholder = { Text("Search name, note or category") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 )

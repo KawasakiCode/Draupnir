@@ -333,7 +333,9 @@ fun EditTransactionScreen(
             OutlinedTextField(
                 value = vm.payee,
                 onValueChange = vm::updatePayee,
-                label = { Text(if (vm.type == TransactionType.INCOME) "From (payer)" else "Payee") },
+                label = { Text("Name") },
+                placeholder = { Text(if (vm.type == TransactionType.INCOME) "e.g. Salary" else "e.g. Monster, Rent") },
+                supportingText = { Text("Same names are added up in Reports") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.fillMaxWidth(),
