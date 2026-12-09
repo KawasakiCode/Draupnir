@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.WifiOff
@@ -40,15 +40,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.financetracker.R
 import app.financetracker.data.LedgerRepository
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.domain.AccountType
@@ -150,12 +152,7 @@ fun OnboardingScreen(
             if (step == 0) {
                 Spacer(Modifier.height(24.dp))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(
-                        Modifier.size(96.dp).clip(AppShapes.card).background(Brush.linearGradient(c.hero)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(50.dp))
-                    }
+                    AppIcon(Modifier.size(96.dp))
                     Text("Welcome to\nFinance Tracker", style = AppTheme.type.largeTitle, color = c.label, textAlign = TextAlign.Center)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -254,5 +251,16 @@ private fun Feature(icon: ImageVector, color: Color, title: String, text: String
             Text(title, style = AppTheme.type.headline, color = AppTheme.colors.label)
             Text(text, style = AppTheme.type.subheadline, color = AppTheme.colors.secondaryLabel)
         }
+    }
+}
+
+/** The launcher icon itself, so the welcome screen shows exactly what is on the home screen. */
+@Composable
+private fun AppIcon(modifier: Modifier) {
+    Box(modifier.clip(AppShapes.card)) {
+        // Adaptive icon layers are 108 units with the middle 72 visible: scale them up to match.
+        val zoom = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
+        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = zoom)
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = "Finance Tracker", modifier = zoom)
     }
 }
