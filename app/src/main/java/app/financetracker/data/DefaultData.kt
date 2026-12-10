@@ -18,7 +18,9 @@ object DefaultData {
 
     /** Quick picks in the category editor; any emoji can also be typed. */
     val suggestedEmojis = listOf(
-        "🛒", "🍽️", "☕", "🥤", "🍺", "🍔", "🍕",
+        // Solid, colourful emoji first: thin line drawings such as 🛒 almost vanish on a
+        // coloured badge, so they are offered but never picked by default.
+        "🍎", "🍽️", "☕", "🥤", "🍺", "🍔", "🍕", "🛒",
         "🚌", "🚗", "⛽", "🏠", "💡", "📱", "💻",
         "💊", "🏋️", "🛍️", "👕", "🎬", "🎮",
         "🎵", "📚", "✈️", "🎁", "🐶", "👶", "🚬",
@@ -26,7 +28,7 @@ object DefaultData {
     )
 
     private val expense = listOf(
-        "Groceries" to "🛒",
+        "Groceries" to "🍎",
         "Restaurants" to "🍽️",
         "Transport" to "🚌",
         "Housing" to "🏠",
