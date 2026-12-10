@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.financetracker.BuildConfig
 import app.financetracker.data.LedgerRepository
 import app.financetracker.data.prefs.AppSettings
 import app.financetracker.data.prefs.SettingsRepository
@@ -198,7 +199,7 @@ fun SettingsScreen(
                     subtitle = "No internet permission. Your data never leaves this device.",
                     leading = { IconTile(Icons.Rounded.WifiOff, TileGrey) },
                 )
-                ListRow("Version", value = "0.1.0", leading = { IconTile(Icons.Rounded.Info, TileGrey) })
+                ListRow("Version", value = BuildConfig.VERSION_NAME, leading = { IconTile(Icons.Rounded.Info, TileGrey) })
             }
         }
     }
