@@ -1,0 +1,1 @@
+Private money tracker that works offline. No account, no ads, no data collected.

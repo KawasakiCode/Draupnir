@@ -6,7 +6,7 @@ A private, offline personal finance tracker for Android.
 - **No account, no cloud, no ads, no tracking.**
 - **Free and open source** under the [GPLv3](LICENSE).
 
-> Status: early prototype (v0.1.0). Expect breaking changes.
+> Status: 1.0.0, the first store release.
 
 ## Features (prototype)
 
@@ -114,10 +114,14 @@ app/src/main/java/app/financetracker/
     └── navigation/  Routes, transitions and the tab bar
 ```
 
-The app icon is generated: `python tools/make_icon.py` (needs Pillow and NumPy) writes the
-launcher icon layers in `app/src/main/res/drawable/` and the 512 × 512 store icon in
-`fastlane/metadata/android/en-US/images/icon.png`, where both F-Droid and Play listings
-can take it from. Change the icon in the script, not in the generated files.
+The app icon and store graphics are generated: `python tools/make_store_art.py` (needs
+Pillow and NumPy) writes the launcher icon layers in `app/src/main/res/drawable/`, plus the
+512 × 512 store icon and the 1024 × 500 feature graphic in
+`fastlane/metadata/android/en-US/images/`. Change them in the script, not in the generated
+files.
+
+Publishing, signing and the store listing are described in [RELEASING.md](RELEASING.md).
+The app's privacy policy is in [PRIVACY.md](PRIVACY.md).
 
 Money is always stored as `Long` minor units (cents). Never use `Float`/`Double` for amounts.
 

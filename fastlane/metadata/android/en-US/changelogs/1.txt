@@ -1,0 +1,1 @@
+First release: accounts, transactions, your own categories, budgets, reports by category and name, fingerprint lock and encrypted backups. Everything stays on your phone.

@@ -1,0 +1,25 @@
+Track where your money goes, privately. Finance Tracker keeps everything on your phone: there is no account to create, no cloud, no ads and no tracking. The app does not even have permission to use the internet.
+
+YOUR CATEGORIES, YOUR NAMES
+• Create your own categories with any emoji and colour, even while entering a transaction
+• Give every purchase a name, like "Coffee" in Beverages, and see how much it adds up to
+• See what share of a category, or of all your spending, a single name takes
+
+SEE THE BIG PICTURE
+• Net worth across all your accounts
+• Reports by month, year or all time, by category or by name
+• Income and spending trends over the last months
+• Monthly budgets per category, with a "safe to spend per day" figure
+
+SAFE AND PRIVATE
+• Lock the app with your fingerprint, face or phone PIN
+• Encrypted backup files protected by a password only you know
+• Automatic backups to a folder you choose, daily to yearly
+• Restore on a new phone from a backup file
+
+THOUGHTFUL DESIGN
+• Clean, calm interface in light and dark
+• Fast entry: amount, category, done
+• Accounts for cash, bank, savings and credit, plus transfers between them
+
+Free and open source under the GPLv3. The source code is on GitHub: https://github.com/KawasakiCode/Financial-Tracking-App
