@@ -159,7 +159,7 @@ fun ReportsScreen(
         item {
             StatRow {
                 Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
-                Stat("Spent", Money.format(state.totals.expense, currency), c.label, Modifier.weight(1f))
+                Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.expense, Modifier.weight(1f))
                 val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
                 Stat(
                     "Saved",

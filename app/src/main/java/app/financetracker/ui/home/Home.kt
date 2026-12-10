@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,7 +106,7 @@ fun HomeScreen(
                 SectionTitle(state.month.label(), action = "Details", onAction = onOpenTransactions)
                 StatRow {
                     Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
-                    Stat("Spent", Money.format(state.totals.expense, currency), c.label, Modifier.weight(1f))
+                    Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.expense, Modifier.weight(1f))
                     Stat(
                         "Net",
                         Money.formatSigned(state.totals.net, currency),
@@ -161,7 +160,6 @@ private fun NetWorthCard(state: HomeState, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Net worth", style = AppTheme.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-            Icon(Icons.Rounded.WifiOff, contentDescription = "Offline", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(end = 4.dp))
         }
         NumericText(Money.format(state.netWorth, state.currency), AppTheme.type.hero, Color.White)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
