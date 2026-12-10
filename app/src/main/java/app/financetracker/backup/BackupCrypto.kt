@@ -9,7 +9,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
-class NotABackupException : Exception("This file is not a Finance Tracker backup.")
+class NotABackupException : Exception("This file is not a backup from this app.")
 class UnsupportedBackupException : Exception("This backup was made by a newer version of the app. Update the app, then try again.")
 class WrongPasswordException : Exception("Wrong password, or the file is damaged.")
 

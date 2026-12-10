@@ -26,11 +26,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import app.financetracker.R
 import app.financetracker.security.AppLock
 import app.financetracker.security.AuthOutcome
 import app.financetracker.security.LockAvailability
@@ -57,6 +59,7 @@ fun LockScreen(onNoScreenLock: () -> Unit) {
     val appLock = koinInject<AppLock>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var message by remember { mutableStateOf<String?>(null) }
+    val appName = stringResource(R.string.app_name)
 
     val authenticate = rememberAuthenticator { outcome ->
         message = (outcome as? AuthOutcome.Failed)?.message
@@ -65,7 +68,7 @@ fun LockScreen(onNoScreenLock: () -> Unit) {
     fun unlock() {
         message = null
         when (lockAvailability(context)) {
-            LockAvailability.READY -> authenticate("Unlock Finance Tracker")
+            LockAvailability.READY -> authenticate("Unlock $appName")
             LockAvailability.NO_SCREEN_LOCK -> onNoScreenLock()
             LockAvailability.UNAVAILABLE -> message = "Android could not check your fingerprint or screen lock. Try again."
         }
@@ -93,7 +96,7 @@ fun LockScreen(onNoScreenLock: () -> Unit) {
             Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
         }
         Spacer(Modifier.height(24.dp))
-        Text("Finance Tracker is locked", style = AppTheme.type.title2, color = c.label, textAlign = TextAlign.Center)
+        Text("$appName is locked", style = AppTheme.type.title2, color = c.label, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
             "Use your fingerprint, face or screen lock to continue.",

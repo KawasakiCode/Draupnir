@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -153,7 +154,7 @@ fun OnboardingScreen(
                 Spacer(Modifier.height(24.dp))
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     AppIcon(Modifier.size(96.dp))
-                    Text("Welcome to\nFinance Tracker", style = AppTheme.type.largeTitle, color = c.label, textAlign = TextAlign.Center)
+                    Text("Welcome to\n${stringResource(R.string.app_name)}", style = AppTheme.type.largeTitle, color = c.label, textAlign = TextAlign.Center)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
                     Feature(Icons.Rounded.WifiOff, Color(0xFF34C759), "Private by design", "No account, no cloud and no internet permission. Everything stays on this phone.")
@@ -261,6 +262,6 @@ private fun AppIcon(modifier: Modifier) {
         // Adaptive icon layers are 108 units with the middle 72 visible: scale them up to match.
         val zoom = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
         Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = zoom)
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = "Finance Tracker", modifier = zoom)
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = stringResource(R.string.app_name), modifier = zoom)
     }
 }
