@@ -1,5 +1,6 @@
 package app.financetracker.ui.reports
 
+import app.financetracker.ui.design.sensitive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +142,7 @@ fun CategoryDetailScreen(
                     EmojiBadge(state.emoji, color, size = 36)
                     Text("Spent on ${state.name}", style = AppTheme.type.subheadline, color = c.secondaryLabel, modifier = Modifier.padding(start = 12.dp))
                 }
-                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label)
+                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label, Modifier.sensitive(radius = 12.dp))
                 ShareBar("of all spending (${Money.format(state.allExpenses, currency)})", state.total, state.allExpenses, color)
             }
         }
@@ -165,7 +166,7 @@ fun CategoryDetailScreen(
                                     color = c.secondaryLabel,
                                 )
                             }
-                            Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
+                            Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label, modifier = Modifier.sensitive())
                         }
                         ProgressBar(share(n.total, state.total), color, height = 4.dp)
                     }
@@ -264,12 +265,13 @@ fun NameDetailScreen(
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }
-                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label)
+                NumericText(Money.format(state.total, currency), AppTheme.type.title1.tabular(), c.label, Modifier.sensitive(radius = 12.dp))
                 Text(
                     if (state.count == 0) "No purchases in this period"
                     else "${state.count} purchase${if (state.count == 1) "" else "s"} · average ${Money.format(state.average, currency)}",
                     style = AppTheme.type.subheadline,
                     color = c.secondaryLabel,
+                    modifier = Modifier.sensitive(),
                 )
                 ShareBar("of ${state.categoryName} (${Money.format(state.categoryTotal, currency)})", state.total, state.categoryTotal, color)
                 ShareBar("of all spending (${Money.format(state.allExpenses, currency)})", state.total, state.allExpenses, c.accent)
@@ -304,7 +306,7 @@ private fun ShareBar(label: String, part: Long, whole: Long, color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(percent(part, whole), style = AppTheme.type.title3.tabular(), color = AppTheme.colors.label)
-            Text(label, style = AppTheme.type.subheadline, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 8.dp, bottom = 1.dp))
+            Text(label, style = AppTheme.type.subheadline, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 8.dp, bottom = 1.dp).sensitive())
         }
         ProgressBar(share(part, whole), color)
     }

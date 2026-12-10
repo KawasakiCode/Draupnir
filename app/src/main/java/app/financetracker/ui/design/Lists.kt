@@ -267,7 +267,7 @@ fun EmptyMessage(text: String, modifier: Modifier = Modifier) {
 
 /** A label above a value, such as "Income" over an amount. */
 @Composable
-fun Stat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+fun Stat(label: String, value: String, color: Color, modifier: Modifier = Modifier, sensitivity: Sensitivity = Sensitivity.TOTAL) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, maxLines = 1)
         Text(
@@ -276,6 +276,7 @@ fun Stat(label: String, value: String, color: Color, modifier: Modifier = Modifi
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.sensitive(sensitivity),
         )
     }
 }

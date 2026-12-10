@@ -1,5 +1,7 @@
 package app.financetracker.ui.accounts
 
+import app.financetracker.ui.design.Sensitivity
+import app.financetracker.ui.design.sensitive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,6 +92,7 @@ fun AccountsScreen(onBack: () -> Unit, vm: AccountsViewModel = koinViewModel()) 
                     Money.format(state.accounts.filter { it.account.includeInNetWorth }.sumOf { it.balance }, state.currency),
                     style = AppTheme.type.title1.tabular(),
                     color = c.label,
+                    modifier = Modifier.sensitive(Sensitivity.TOTAL, radius = 12.dp),
                 )
             }
         }
@@ -106,6 +109,7 @@ fun AccountsScreen(onBack: () -> Unit, vm: AccountsViewModel = koinViewModel()) 
                                 Money.format(item.balance, state.currency),
                                 style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(),
                                 color = if (item.balance < 0) c.expense else c.label,
+                                modifier = Modifier.sensitive(),
                             )
                         },
                         onClick = { editing = item.account },

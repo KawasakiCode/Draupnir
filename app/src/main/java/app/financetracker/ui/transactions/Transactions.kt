@@ -1,5 +1,6 @@
 package app.financetracker.ui.transactions
 
+import app.financetracker.ui.design.sensitive
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -117,7 +118,7 @@ fun TransactionsScreen(
             Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(group.date.dayHeader(), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.weight(1f))
-                    Text(Money.formatSigned(group.net, state.currency), style = AppTheme.type.footnote.tabular(), color = c.secondaryLabel)
+                    Text(Money.formatSigned(group.net, state.currency), style = AppTheme.type.footnote.tabular(), color = c.secondaryLabel, modifier = Modifier.sensitive())
                 }
                 Section(separatorInset = IconRowInset) {
                     group.items.forEach { item -> TransactionRow(item, state.currency) { onOpenTransaction(item.tx.id) } }

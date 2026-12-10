@@ -1,5 +1,6 @@
 package app.financetracker.ui.components
 
+import app.financetracker.ui.design.sensitive
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -200,7 +201,7 @@ fun TransactionRow(item: TransactionDetails, currency: String, onClick: () -> Un
             signedAmountText(tx.amount, tx.type, currency),
             style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(),
             color = signedAmountColor(tx.type),
-            modifier = Modifier.padding(start = 12.dp),
+            modifier = Modifier.padding(start = 12.dp).sensitive(),
         )
     }
 }

@@ -82,6 +82,11 @@ import app.financetracker.ui.transactions.TransactionsScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
+import app.financetracker.ui.design.LocalAmountPrivacy
+import app.financetracker.ui.design.AmountPrivacyOverride
+import app.financetracker.data.prefs.AmountPrivacy
+import androidx.compose.runtime.collectAsState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -147,7 +152,7 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.fromOnboarding() =
 private val slide = Motion.smooth<IntOffset>(IntOffset.VisibilityThreshold)
 
 @Composable
-fun FinanceAppRoot(onboardingDone: Boolean) {
+fun FinanceAppRoot(onboardingDone: Boolean, amountPrivacy: AmountPrivacy) {
     val navController = rememberNavController()
     // Decide the start screen once; later settings changes must not rebuild the graph.
     val startDestination: Any = remember { if (onboardingDone) TabsRoute else OnboardingRoute }
@@ -159,127 +164,132 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
     val scope = rememberCoroutineScope()
     val openTab: (Tab) -> Unit = { tab -> scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = Motion.smooth()) } }
 
-    OverlayHost(bottomInset = if (showTabBar) TabBarSpace else 0.dp) {
-        val backdrop = rememberLayerBackdrop()
-        Box(Modifier.fillMaxSize().background(c.background)) {
-            NavHost(
-                navController = navController,
-                startDestination = startDestination,
-                modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(c.background),
-                enterTransition = {
-                    when {
-                        fromOnboarding() -> fadeIn(Motion.fade())
-                        targetState.isModal() -> slideInVertically(slide) { it }
-                        else -> slideInHorizontally(slide) { it }
+    // The eye button on Home can override the saved choice until the app is closed.
+    val override by koinInject<AmountPrivacyOverride>().value.collectAsState()
+
+    CompositionLocalProvider(LocalAmountPrivacy provides (override ?: amountPrivacy)) {
+        OverlayHost(bottomInset = if (showTabBar) TabBarSpace else 0.dp) {
+            val backdrop = rememberLayerBackdrop()
+            Box(Modifier.fillMaxSize().background(c.background)) {
+                NavHost(
+                    navController = navController,
+                    startDestination = startDestination,
+                    modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(c.background),
+                    enterTransition = {
+                        when {
+                            fromOnboarding() -> fadeIn(Motion.fade())
+                            targetState.isModal() -> slideInVertically(slide) { it }
+                            else -> slideInHorizontally(slide) { it }
+                        }
+                    },
+                    exitTransition = {
+                        when {
+                            fromOnboarding() -> fadeOut(Motion.fade())
+                            targetState.isModal() -> ExitTransition.KeepUntilTransitionsFinished
+                            else -> slideOutHorizontally(slide) { -it / 3 }
+                        }
+                    },
+                    popEnterTransition = {
+                        when {
+                            fromOnboarding() -> fadeIn(Motion.fade())
+                            initialState.isModal() -> EnterTransition.None
+                            else -> slideInHorizontally(slide) { -it / 3 }
+                        }
+                    },
+                    popExitTransition = {
+                        when {
+                            fromOnboarding() -> fadeOut(Motion.fade())
+                            initialState.isModal() -> slideOutVertically(slide) { it }
+                            else -> slideOutHorizontally(slide) { it }
+                        }
+                    },
+                ) {
+                    composable<OnboardingRoute> {
+                        OnboardingScreen(onFinished = {
+                            // A fresh start opens on Home, even if Settings was the last tab before erasing.
+                            scope.launch { pager.scrollToPage(Tab.HOME.ordinal) }
+                            navController.navigate(TabsRoute) { popUpTo<OnboardingRoute> { inclusive = true } }
+                        })
                     }
-                },
-                exitTransition = {
-                    when {
-                        fromOnboarding() -> fadeOut(Motion.fade())
-                        targetState.isModal() -> ExitTransition.KeepUntilTransitionsFinished
-                        else -> slideOutHorizontally(slide) { -it / 3 }
-                    }
-                },
-                popEnterTransition = {
-                    when {
-                        fromOnboarding() -> fadeIn(Motion.fade())
-                        initialState.isModal() -> EnterTransition.None
-                        else -> slideInHorizontally(slide) { -it / 3 }
-                    }
-                },
-                popExitTransition = {
-                    when {
-                        fromOnboarding() -> fadeOut(Motion.fade())
-                        initialState.isModal() -> slideOutVertically(slide) { it }
-                        else -> slideOutHorizontally(slide) { it }
-                    }
-                },
-            ) {
-                composable<OnboardingRoute> {
-                    OnboardingScreen(onFinished = {
-                        // A fresh start opens on Home, even if Settings was the last tab before erasing.
-                        scope.launch { pager.scrollToPage(Tab.HOME.ordinal) }
-                        navController.navigate(TabsRoute) { popUpTo<OnboardingRoute> { inclusive = true } }
-                    })
-                }
-                composable<TabsRoute> {
-                    // Back on another tab returns to Home before it leaves the app.
-                    BackHandler(enabled = pager.currentPage != Tab.HOME.ordinal) { openTab(Tab.HOME) }
-                    HorizontalPager(
-                        state = pager,
-                        flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Motion.smooth()),
-                        key = { it },
-                        modifier = Modifier.fillMaxSize(),
-                    ) { page ->
-                        CompositionLocalProvider(LocalBottomBarHeight provides TabBarSpace) {
-                            when (Tab.entries[page]) {
-                                Tab.HOME -> HomeScreen(
-                                    onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
-                                    onOpenAccounts = { navController.navigate(AccountsRoute) },
-                                    onOpenTransactions = { openTab(Tab.ACTIVITY) },
-                                    onOpenBudgets = { openTab(Tab.BUDGETS) },
-                                )
-                                Tab.ACTIVITY -> TransactionsScreen(onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) })
-                                Tab.BUDGETS -> BudgetsScreen()
-                                Tab.REPORTS -> ReportsScreen(
-                                    onOpenCategory = { id, p -> navController.navigate(categoryRoute(id, p)) },
-                                    onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
-                                )
-                                Tab.SETTINGS -> SettingsScreen(
-                                    onOpenAccounts = { navController.navigate(AccountsRoute) },
-                                    onOpenCategories = { navController.navigate(CategoriesRoute) },
-                                    onOpenBackup = { navController.navigate(BackupRoute) },
-                                    onOpenPrivacy = { navController.navigate(PrivacyRoute) },
-                                    onDataWiped = {
-                                        navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
-                                    },
-                                )
+                    composable<TabsRoute> {
+                        // Back on another tab returns to Home before it leaves the app.
+                        BackHandler(enabled = pager.currentPage != Tab.HOME.ordinal) { openTab(Tab.HOME) }
+                        HorizontalPager(
+                            state = pager,
+                            flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Motion.smooth()),
+                            key = { it },
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            CompositionLocalProvider(LocalBottomBarHeight provides TabBarSpace) {
+                                when (Tab.entries[page]) {
+                                    Tab.HOME -> HomeScreen(
+                                        onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                                        onOpenAccounts = { navController.navigate(AccountsRoute) },
+                                        onOpenTransactions = { openTab(Tab.ACTIVITY) },
+                                        onOpenBudgets = { openTab(Tab.BUDGETS) },
+                                    )
+                                    Tab.ACTIVITY -> TransactionsScreen(onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) })
+                                    Tab.BUDGETS -> BudgetsScreen()
+                                    Tab.REPORTS -> ReportsScreen(
+                                        onOpenCategory = { id, p -> navController.navigate(categoryRoute(id, p)) },
+                                        onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
+                                    )
+                                    Tab.SETTINGS -> SettingsScreen(
+                                        onOpenAccounts = { navController.navigate(AccountsRoute) },
+                                        onOpenCategories = { navController.navigate(CategoriesRoute) },
+                                        onOpenBackup = { navController.navigate(BackupRoute) },
+                                        onOpenPrivacy = { navController.navigate(PrivacyRoute) },
+                                        onDataWiped = {
+                                            navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
+                    composable<CategoryDetailRoute> { entry ->
+                        val route = entry.toRoute<CategoryDetailRoute>()
+                        CategoryDetailScreen(
+                            categoryId = route.categoryId,
+                            initialPeriod = route.period,
+                            onBack = { navController.popBackStack() },
+                            onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
+                            onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                        )
+                    }
+                    composable<NameDetailRoute> { entry ->
+                        val route = entry.toRoute<NameDetailRoute>()
+                        NameDetailScreen(
+                            name = route.name,
+                            categoryId = route.categoryId,
+                            initialPeriod = route.period,
+                            onBack = { navController.popBackStack() },
+                            onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                        )
+                    }
+                    composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
+                    composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
+                    composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
+                    composable<PrivacyRoute> { PrivacyPolicyScreen(onBack = { navController.popBackStack() }) }
+                    composable<EditTransactionRoute> { entry ->
+                        val route = entry.toRoute<EditTransactionRoute>()
+                        EditTransactionScreen(id = route.id, onDone = { navController.popBackStack() })
+                    }
                 }
-                composable<CategoryDetailRoute> { entry ->
-                    val route = entry.toRoute<CategoryDetailRoute>()
-                    CategoryDetailScreen(
-                        categoryId = route.categoryId,
-                        initialPeriod = route.period,
-                        onBack = { navController.popBackStack() },
-                        onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
-                        onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
-                    )
-                }
-                composable<NameDetailRoute> { entry ->
-                    val route = entry.toRoute<NameDetailRoute>()
-                    NameDetailScreen(
-                        name = route.name,
-                        categoryId = route.categoryId,
-                        initialPeriod = route.period,
-                        onBack = { navController.popBackStack() },
-                        onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
-                    )
-                }
-                composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
-                composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
-                composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
-                composable<PrivacyRoute> { PrivacyPolicyScreen(onBack = { navController.popBackStack() }) }
-                composable<EditTransactionRoute> { entry ->
-                    val route = entry.toRoute<EditTransactionRoute>()
-                    EditTransactionScreen(id = route.id, onDone = { navController.popBackStack() })
-                }
-            }
 
-            CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                AnimatedVisibility(
-                    visible = showTabBar,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    enter = slideInVertically(slide) { it * 2 } + fadeIn(Motion.fade()),
-                    exit = slideOutVertically(slide) { it * 2 } + fadeOut(Motion.fade()),
-                ) {
-                    TabBar(
-                        position = { pager.currentPage + pager.currentPageOffsetFraction },
-                        onSelect = openTab,
-                        onAdd = { navController.navigate(EditTransactionRoute()) },
-                    )
+                CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                    AnimatedVisibility(
+                        visible = showTabBar,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = slideInVertically(slide) { it * 2 } + fadeIn(Motion.fade()),
+                        exit = slideOutVertically(slide) { it * 2 } + fadeOut(Motion.fade()),
+                    ) {
+                        TabBar(
+                            position = { pager.currentPage + pager.currentPageOffsetFraction },
+                            onSelect = openTab,
+                            onAdd = { navController.navigate(EditTransactionRoute()) },
+                        )
+                    }
                 }
             }
         }

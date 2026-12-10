@@ -1,5 +1,7 @@
 package app.financetracker.ui.reports
 
+import app.financetracker.ui.design.Sensitivity
+import app.financetracker.ui.design.sensitive
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -187,7 +189,7 @@ fun ReportsScreen(
                     Donut(state.spending, reveal.value, Modifier.size(210.dp))
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Spent", style = AppTheme.type.footnote, color = c.secondaryLabel)
-                        NumericText(Money.format(state.totalSpent, currency), AppTheme.type.title2.tabular(), c.label)
+                        NumericText(Money.format(state.totalSpent, currency), AppTheme.type.title2.tabular(), c.label, Modifier.sensitive(Sensitivity.TOTAL, radius = 12.dp))
                     }
                 }
             }
@@ -293,7 +295,7 @@ private fun NameRow(n: NameSpend, categoryTotal: Long, allTotal: Long, currency:
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
+                Text(Money.format(n.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label, modifier = Modifier.sensitive())
                 Text("${percent(n.total, allTotal)} of all", style = AppTheme.type.footnote, color = c.secondaryLabel)
             }
         }
@@ -313,7 +315,7 @@ private fun CategoryLegendRow(s: CategorySpend, total: Long, currency: String, o
             EmojiBadge(s.emoji ?: "❓", color, size = 32)
             Text(s.name ?: "Uncategorised", style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(start = 14.dp).weight(1f))
             Text(percent(s.total, total), style = AppTheme.type.subheadline.tabular(), color = c.secondaryLabel, modifier = Modifier.padding(end = 10.dp))
-            Text(Money.format(s.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label)
+            Text(Money.format(s.total, currency), style = AppTheme.type.body.copy(fontWeight = FontWeight.SemiBold).tabular(), color = c.label, modifier = Modifier.sensitive())
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.padding(start = 2.dp).size(22.dp))
         }
         Box(Modifier.padding(start = 46.dp)) { ProgressBar(share(s.total, total), color, height = 4.dp) }

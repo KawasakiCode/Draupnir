@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
                         // The app is left out of composition entirely, open dialogs included,
                         // so nothing of it can be drawn over or read behind the lock screen.
                         s.appLockEnabled && locked -> LockScreen(onNoScreenLock = ::turnOffLockWithoutScreenLock)
-                        else -> appState.SaveableStateProvider("app") { FinanceAppRoot(onboardingDone = s.onboardingDone) }
+                        else -> appState.SaveableStateProvider("app") { FinanceAppRoot(onboardingDone = s.onboardingDone, amountPrivacy = s.amountPrivacy) }
                     }
                 }
             }

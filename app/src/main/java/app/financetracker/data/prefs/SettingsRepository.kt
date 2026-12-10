@@ -11,6 +11,13 @@ import app.financetracker.security.LockTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+/** Which amounts are blurred on screen. */
+enum class AmountPrivacy(val label: String) {
+    OFF("Off"),
+    TOTALS("Totals only"),
+    EVERYTHING("All amounts"),
+}
+
 enum class ThemeMode(val label: String) { SYSTEM("System default"), LIGHT("Light"), DARK("Dark") }
 
 data class AppSettings(
@@ -20,6 +27,8 @@ data class AppSettings(
     /** Device-specific like automatic backups: not part of backup files. */
     val appLockEnabled: Boolean = false,
     val lockTimeout: LockTimeout = LockTimeout.IMMEDIATELY,
+    /** Also device-specific, like app lock. */
+    val amountPrivacy: AmountPrivacy = AmountPrivacy.OFF,
 )
 
 /**
@@ -53,6 +62,7 @@ class SettingsRepository(private val context: Context) {
         val autoLastError = stringPreferencesKey("auto_backup_last_error")
         val appLock = booleanPreferencesKey("app_lock")
         val lockTimeout = stringPreferencesKey("lock_timeout")
+        val amountPrivacy = stringPreferencesKey("amount_privacy")
     }
 
     val autoBackup: Flow<AutoBackupConfig> = context.dataStore.data.map { p ->
@@ -104,6 +114,8 @@ class SettingsRepository(private val context: Context) {
             appLockEnabled = p[Keys.appLock] ?: false,
             lockTimeout = p[Keys.lockTimeout]?.let { runCatching { LockTimeout.valueOf(it) }.getOrNull() }
                 ?: LockTimeout.IMMEDIATELY,
+            amountPrivacy = p[Keys.amountPrivacy]?.let { runCatching { AmountPrivacy.valueOf(it) }.getOrNull() }
+                ?: AmountPrivacy.OFF,
         )
     }
 
@@ -126,6 +138,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.appLock] = enabled }
+    }
+
+    suspend fun setAmountPrivacy(privacy: AmountPrivacy) {
+        context.dataStore.edit { it[Keys.amountPrivacy] = privacy.name }
     }
 
     suspend fun setLockTimeout(timeout: LockTimeout) {

@@ -1,5 +1,14 @@
 package app.financetracker.ui.home
 
+import org.koin.compose.koinInject
+import app.financetracker.ui.design.LocalAmountPrivacy
+import app.financetracker.ui.design.GlassIconButton
+import app.financetracker.ui.design.AmountPrivacyOverride
+import app.financetracker.data.prefs.AmountPrivacy
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Visibility
+import app.financetracker.ui.design.Sensitivity
+import app.financetracker.ui.design.sensitive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -98,7 +107,23 @@ fun HomeScreen(
     val currency = state.currency
     val c = AppTheme.colors
 
-    AppScreen(title = "Home", largeTitle = true) {
+    // Quick privacy: hide every amount (or show them, if the saved setting hides them) until
+    // tapped again or the app is closed. The saved choice lives in Settings.
+    val privacy = LocalAmountPrivacy.current
+    val privacyOverride = koinInject<AmountPrivacyOverride>()
+    val allHidden = privacy == AmountPrivacy.EVERYTHING
+
+    AppScreen(
+        title = "Home",
+        largeTitle = true,
+        actions = {
+            GlassIconButton(
+                if (allHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                if (allHidden) "Show amounts" else "Hide amounts",
+                { privacyOverride.toggle(privacy) },
+            )
+        },
+    ) {
         item { NetWorthCard(state, onOpenAccounts) }
 
         item {
@@ -161,7 +186,12 @@ private fun NetWorthCard(state: HomeState, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Net worth", style = AppTheme.type.subheadline.copy(fontWeight = FontWeight.SemiBold), color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
         }
-        NumericText(Money.format(state.netWorth, state.currency), AppTheme.type.hero, Color.White)
+        NumericText(
+            Money.format(state.netWorth, state.currency),
+            AppTheme.type.hero,
+            Color.White,
+            Modifier.sensitive(Sensitivity.TOTAL, radius = 16.dp),
+        )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
             Text(
                 "${state.accounts.size} account${if (state.accounts.size == 1) "" else "s"}",
@@ -190,6 +220,7 @@ private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
                 "${Money.format(b.spent, currency)} of ${Money.format(b.limit, currency)}",
                 style = AppTheme.type.footnote.tabular(),
                 color = c.secondaryLabel,
+                modifier = Modifier.sensitive(),
             )
         }
         ProgressBar(b.fraction, color)
@@ -198,6 +229,7 @@ private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
             else "${Money.format(b.remaining, currency)} left · $daysLeft days to go",
             style = AppTheme.type.footnote,
             color = if (b.fraction >= 1f) c.expense else c.secondaryLabel,
+            modifier = Modifier.sensitive(),
         )
     }
 }

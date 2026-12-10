@@ -1,5 +1,7 @@
 package app.financetracker.ui.settings
 
+import app.financetracker.data.prefs.AmountPrivacy
+import androidx.compose.material.icons.rounded.VisibilityOff
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
@@ -75,6 +77,8 @@ class SettingsViewModel(
 
     fun setLockTimeout(timeout: LockTimeout) = viewModelScope.launch { settings.setLockTimeout(timeout) }
 
+    fun setAmountPrivacy(privacy: AmountPrivacy) = viewModelScope.launch { settings.setAmountPrivacy(privacy) }
+
     fun wipeAll(onDone: () -> Unit) = viewModelScope.launch {
         repo.wipeAll()
         settings.reset()
@@ -107,6 +111,7 @@ fun SettingsScreen(
     var pickTheme by remember { mutableStateOf(false) }
     var wipeStep by remember { mutableStateOf(0) }
     var pickLockTimeout by remember { mutableStateOf(false) }
+    var pickPrivacy by remember { mutableStateOf(false) }
     var needScreenLock by remember { mutableStateOf(false) }
     var lockError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -161,6 +166,13 @@ fun SettingsScreen(
                 footer = "App lock uses your phone's own fingerprint, face or screen lock. The app never sees them.",
             ) {
                 ListRow("Backup & Restore", leading = { IconTile(Icons.Rounded.CloudUpload, TileTeal) }, chevron = true, onClick = onOpenBackup)
+                ListRow(
+                    "Hide Amounts",
+                    value = s.amountPrivacy.label,
+                    leading = { IconTile(Icons.Rounded.VisibilityOff, TileIndigo) },
+                    chevron = true,
+                    onClick = { pickPrivacy = true },
+                )
                 ListRow(
                     "App Lock",
                     leading = { IconTile(Icons.Rounded.Fingerprint, TileRed) },
@@ -248,6 +260,23 @@ fun SettingsScreen(
                 pickTheme = false
             },
             onDismissRequest = { pickTheme = false },
+        )
+    }
+
+    if (pickPrivacy) {
+        OptionSheet(
+            title = "Hide Amounts",
+            options = AmountPrivacy.entries,
+            selected = s.amountPrivacy,
+            label = { it.label },
+            footer = "Totals only blurs net worth and the income, spent and net summaries on every screen. " +
+                "All amounts blurs every number. The eye on Home hides or shows everything for a moment, " +
+                "until you tap it again or close the app.",
+            onSelect = {
+                vm.setAmountPrivacy(it)
+                pickPrivacy = false
+            },
+            onDismissRequest = { pickPrivacy = false },
         )
     }
 

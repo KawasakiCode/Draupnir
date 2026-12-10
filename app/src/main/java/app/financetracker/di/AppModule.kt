@@ -10,6 +10,7 @@ import app.financetracker.ui.backup.BackupViewModel
 import app.financetracker.data.db.AppDatabase
 import app.financetracker.data.prefs.SettingsRepository
 import app.financetracker.security.AppLock
+import app.financetracker.ui.design.AmountPrivacyOverride
 import app.financetracker.ui.accounts.AccountsViewModel
 import app.financetracker.ui.budgets.BudgetsViewModel
 import app.financetracker.ui.categories.CategoriesViewModel
@@ -37,6 +38,7 @@ val appModule = module {
     single { AutoBackupRunner(androidContext(), get(), get(), get()) }
     single { AutoBackupScheduler(androidContext()) }
     single { AppLock { SystemClock.elapsedRealtime() } }
+    single { AmountPrivacyOverride() }
     viewModelOf(::BackupViewModel)
     viewModel { AutoBackupViewModel(androidContext(), get(), get(), get(), get()) }
 

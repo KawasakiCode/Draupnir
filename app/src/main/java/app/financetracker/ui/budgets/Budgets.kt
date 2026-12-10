@@ -1,5 +1,6 @@
 package app.financetracker.ui.budgets
 
+import app.financetracker.ui.design.sensitive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +113,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                         "${Money.format(state.totalSpent, state.currency)} of ${Money.format(state.totalLimit, state.currency)}",
                         style = AppTheme.type.title2.tabular(),
                         color = c.label,
+                        modifier = Modifier.sensitive(radius = 12.dp),
                     )
                     ProgressBar(f, barColor(f), height = 8.dp)
                     if (state.month == YearMonth.now() && state.totalLimit > state.totalSpent) {
@@ -120,6 +122,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                             "Safe to spend: ${Money.format((state.totalLimit - state.totalSpent) / daysLeft, state.currency)} a day",
                             style = AppTheme.type.subheadline,
                             color = c.secondaryLabel,
+                            modifier = Modifier.sensitive(),
                         )
                     }
                 }
@@ -142,12 +145,14 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                                     else "Over by ${Money.format(-b.remaining, state.currency)}",
                                     style = AppTheme.type.footnote,
                                     color = if (b.remaining >= 0) c.secondaryLabel else c.expense,
+                                    modifier = Modifier.sensitive(),
                                 )
                             }
                             Text(
                                 "${Money.format(b.spent, state.currency)} / ${Money.format(b.limit, state.currency)}",
                                 style = AppTheme.type.subheadline.tabular(),
                                 color = c.secondaryLabel,
+                                modifier = Modifier.sensitive(),
                             )
                         }
                         ProgressBar(b.fraction, barColor(b.fraction))
