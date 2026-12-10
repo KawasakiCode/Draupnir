@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -128,11 +129,21 @@ private fun StepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, de
     }
 }
 
-/** Round tinted badge with an emoji, for categories and accounts. */
+/**
+ * Round badge with an emoji on the category's colour, for categories and accounts.
+ *
+ * The colour is strong on purpose: many emoji are pale (a grey cart, a white plate) and
+ * vanish on a faint pastel. A soft top-to-bottom shade, as on iOS avatars, keeps the strong
+ * colour from looking flat.
+ */
 @Composable
 fun EmojiBadge(emoji: String, color: Color, size: Int = 40) {
+    val (top, bottom) = if (AppTheme.colors.isDark) 0.75f to 0.95f else 0.88f to 1f
     Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(color.copy(alpha = if (AppTheme.colors.isDark) 0.3f else 0.18f)),
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(color.copy(alpha = top), color.copy(alpha = bottom)))),
         contentAlignment = Alignment.Center,
     ) {
         Text(emoji, fontSize = (size * 0.48f).sp)
