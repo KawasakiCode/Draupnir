@@ -76,6 +76,7 @@ import app.financetracker.ui.onboarding.OnboardingScreen
 import app.financetracker.ui.reports.CategoryDetailScreen
 import app.financetracker.ui.reports.NameDetailScreen
 import app.financetracker.ui.reports.ReportsScreen
+import app.financetracker.ui.settings.PrivacyPolicyScreen
 import app.financetracker.ui.settings.SettingsScreen
 import app.financetracker.ui.theme.AppShapes
 import app.financetracker.ui.theme.AppTheme
@@ -95,6 +96,7 @@ import kotlinx.serialization.Serializable
 @Serializable object AccountsRoute
 @Serializable object CategoriesRoute
 @Serializable object BackupRoute
+@Serializable object PrivacyRoute
 @Serializable data class EditTransactionRoute(val id: Long = 0L)
 
 // Report drill-downs carry the period they were opened from; categoryId -1 = uncategorised.
@@ -255,6 +257,7 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                             onOpenAccounts = { navController.navigate(AccountsRoute) },
                             onOpenCategories = { navController.navigate(CategoriesRoute) },
                             onOpenBackup = { navController.navigate(BackupRoute) },
+                            onOpenPrivacy = { navController.navigate(PrivacyRoute) },
                             onDataWiped = {
                                 navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
                             },
@@ -264,6 +267,7 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                 composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
                 composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
                 composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
+                composable<PrivacyRoute> { PrivacyPolicyScreen(onBack = { navController.popBackStack() }) }
                 composable<EditTransactionRoute> { entry ->
                     val route = entry.toRoute<EditTransactionRoute>()
                     EditTransactionScreen(id = route.id, onDone = { navController.popBackStack() })

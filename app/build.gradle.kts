@@ -83,6 +83,33 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+/**
+ * Ships the repository's PRIVACY.md inside the app (Settings → Privacy Policy), so the
+ * policy linked from the store and the one in the app are always the same text.
+ */
+abstract class CopyPrivacyPolicy : DefaultTask() {
+    @get:InputFile
+    abstract val policy: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        policy.get().asFile.copyTo(outputDir.get().file("PRIVACY.md").asFile, overwrite = true)
+    }
+}
+
+val copyPrivacyPolicy = tasks.register<CopyPrivacyPolicy>("copyPrivacyPolicy") {
+    policy.set(rootProject.layout.projectDirectory.file("PRIVACY.md"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyPrivacyPolicy, CopyPrivacyPolicy::outputDir)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

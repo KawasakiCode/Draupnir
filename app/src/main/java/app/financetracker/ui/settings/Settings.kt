@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.runtime.Composable
@@ -95,6 +96,7 @@ fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onDataWiped: () -> Unit,
     vm: SettingsViewModel = koinViewModel(),
 ) {
@@ -199,6 +201,7 @@ fun SettingsScreen(
                     subtitle = "No internet permission. Your data never leaves this device.",
                     leading = { IconTile(Icons.Rounded.WifiOff, TileGrey) },
                 )
+                ListRow("Privacy Policy", leading = { IconTile(Icons.Rounded.PrivacyTip, TileBlue) }, chevron = true, onClick = onOpenPrivacy)
                 ListRow("Version", value = BuildConfig.VERSION_NAME, leading = { IconTile(Icons.Rounded.Info, TileGrey) })
             }
         }
