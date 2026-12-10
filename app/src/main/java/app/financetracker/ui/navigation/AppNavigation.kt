@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -51,10 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -86,13 +82,17 @@ import app.financetracker.ui.transactions.TransactionsScreen
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.activity.compose.BackHandler
 
 @Serializable object OnboardingRoute
-@Serializable object HomeRoute
-@Serializable object TransactionsRoute
-@Serializable object BudgetsRoute
-@Serializable object ReportsRoute
-@Serializable object SettingsRoute
+/** The five tabs, as pages of one horizontal pager so they can be swiped between. */
+@Serializable object TabsRoute
 @Serializable object AccountsRoute
 @Serializable object CategoriesRoute
 @Serializable object BackupRoute
@@ -119,22 +119,12 @@ private fun categoryRoute(id: Long, p: Period) = CategoryDetailRoute(id, p.kind.
 private fun nameRoute(name: String, id: Long, p: Period) =
     NameDetailRoute(name, id, p.kind.name, p.anchor.year, p.anchor.monthValue)
 
-private data class TopLevelDestination(val route: Any, val label: String, val icon: ImageVector)
-
-private val topLevelDestinations = listOf(
-    TopLevelDestination(HomeRoute, "Home", Icons.Rounded.Home),
-    TopLevelDestination(TransactionsRoute, "Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
-    TopLevelDestination(BudgetsRoute, "Budgets", Icons.Rounded.Savings),
-    TopLevelDestination(ReportsRoute, "Reports", Icons.Rounded.PieChart),
-    TopLevelDestination(SettingsRoute, "Settings", Icons.Rounded.Settings),
-)
-
-private fun NavHostController.navigateTopLevel(route: Any) {
-    navigate(route) {
-        popUpTo<HomeRoute> { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+private enum class Tab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Rounded.Home),
+    ACTIVITY("Activity", Icons.AutoMirrored.Rounded.ReceiptLong),
+    BUDGETS("Budgets", Icons.Rounded.Savings),
+    REPORTS("Reports", Icons.Rounded.PieChart),
+    SETTINGS("Settings", Icons.Rounded.Settings),
 }
 
 private val TabBarHeight = 64.dp
@@ -145,16 +135,14 @@ private val TabBarSpace = TabBarHeight + 12.dp
 // ---- Transitions: one vocabulary for the whole app --------------------------------------------
 // Push: the new screen slides in from the right over the old one, which drifts a third left.
 // Modal (new transaction): rises from the bottom over a still screen.
-// Tabs: a quick cross-fade.
-
-private fun NavDestination.isTab() = topLevelDestinations.any { hasRoute(it.route::class) }
+// Tabs: pages side by side, swiped or glided to with Motion.smooth.
+// Leaving the welcome screens: a quick cross-fade.
 
 private fun NavBackStackEntry.isModal() =
     destination.hasRoute(EditTransactionRoute::class) && toRoute<EditTransactionRoute>().id == 0L
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs() =
-    initialState.destination.isTab() && targetState.destination.isTab() ||
-        initialState.destination.hasRoute(OnboardingRoute::class)
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.fromOnboarding() =
+    initialState.destination.hasRoute(OnboardingRoute::class)
 
 private val slide = Motion.smooth<IntOffset>(IntOffset.VisibilityThreshold)
 
@@ -162,11 +150,14 @@ private val slide = Motion.smooth<IntOffset>(IntOffset.VisibilityThreshold)
 fun FinanceAppRoot(onboardingDone: Boolean) {
     val navController = rememberNavController()
     // Decide the start screen once; later settings changes must not rebuild the graph.
-    val startDestination: Any = remember { if (onboardingDone) HomeRoute else OnboardingRoute }
+    val startDestination: Any = remember { if (onboardingDone) TabsRoute else OnboardingRoute }
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val destination = backStackEntry?.destination
-    val showTabBar = destination?.isTab() == true
+    val showTabBar = backStackEntry?.destination?.hasRoute(TabsRoute::class) == true
     val c = AppTheme.colors
+    // Hoisted so the tab bar, which sits outside the NavHost, can follow the swipe.
+    val pager = rememberPagerState { Tab.entries.size }
+    val scope = rememberCoroutineScope()
+    val openTab: (Tab) -> Unit = { tab -> scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = Motion.smooth()) } }
 
     OverlayHost(bottomInset = if (showTabBar) TabBarSpace else 0.dp) {
         val backdrop = rememberLayerBackdrop()
@@ -177,28 +168,28 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                 modifier = Modifier.fillMaxSize().layerBackdrop(backdrop).background(c.background),
                 enterTransition = {
                     when {
-                        betweenTabs() -> fadeIn(Motion.fade())
+                        fromOnboarding() -> fadeIn(Motion.fade())
                         targetState.isModal() -> slideInVertically(slide) { it }
                         else -> slideInHorizontally(slide) { it }
                     }
                 },
                 exitTransition = {
                     when {
-                        betweenTabs() -> fadeOut(Motion.fade())
+                        fromOnboarding() -> fadeOut(Motion.fade())
                         targetState.isModal() -> ExitTransition.KeepUntilTransitionsFinished
                         else -> slideOutHorizontally(slide) { -it / 3 }
                     }
                 },
                 popEnterTransition = {
                     when {
-                        betweenTabs() -> fadeIn(Motion.fade())
+                        fromOnboarding() -> fadeIn(Motion.fade())
                         initialState.isModal() -> EnterTransition.None
                         else -> slideInHorizontally(slide) { -it / 3 }
                     }
                 },
                 popExitTransition = {
                     when {
-                        betweenTabs() -> fadeOut(Motion.fade())
+                        fromOnboarding() -> fadeOut(Motion.fade())
                         initialState.isModal() -> slideOutVertically(slide) { it }
                         else -> slideOutHorizontally(slide) { it }
                     }
@@ -206,29 +197,45 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
             ) {
                 composable<OnboardingRoute> {
                     OnboardingScreen(onFinished = {
-                        navController.navigate(HomeRoute) { popUpTo<OnboardingRoute> { inclusive = true } }
+                        // A fresh start opens on Home, even if Settings was the last tab before erasing.
+                        scope.launch { pager.scrollToPage(Tab.HOME.ordinal) }
+                        navController.navigate(TabsRoute) { popUpTo<OnboardingRoute> { inclusive = true } }
                     })
                 }
-                composable<HomeRoute> {
-                    Tab {
-                        HomeScreen(
-                            onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
-                            onOpenAccounts = { navController.navigate(AccountsRoute) },
-                            onOpenTransactions = { navController.navigateTopLevel(TransactionsRoute) },
-                            onOpenBudgets = { navController.navigateTopLevel(BudgetsRoute) },
-                        )
-                    }
-                }
-                composable<TransactionsRoute> {
-                    Tab { TransactionsScreen(onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) }) }
-                }
-                composable<BudgetsRoute> { Tab { BudgetsScreen() } }
-                composable<ReportsRoute> {
-                    Tab {
-                        ReportsScreen(
-                            onOpenCategory = { id, p -> navController.navigate(categoryRoute(id, p)) },
-                            onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
-                        )
+                composable<TabsRoute> {
+                    // Back on another tab returns to Home before it leaves the app.
+                    BackHandler(enabled = pager.currentPage != Tab.HOME.ordinal) { openTab(Tab.HOME) }
+                    HorizontalPager(
+                        state = pager,
+                        flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = Motion.smooth()),
+                        key = { it },
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        CompositionLocalProvider(LocalBottomBarHeight provides TabBarSpace) {
+                            when (Tab.entries[page]) {
+                                Tab.HOME -> HomeScreen(
+                                    onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
+                                    onOpenAccounts = { navController.navigate(AccountsRoute) },
+                                    onOpenTransactions = { openTab(Tab.ACTIVITY) },
+                                    onOpenBudgets = { openTab(Tab.BUDGETS) },
+                                )
+                                Tab.ACTIVITY -> TransactionsScreen(onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) })
+                                Tab.BUDGETS -> BudgetsScreen()
+                                Tab.REPORTS -> ReportsScreen(
+                                    onOpenCategory = { id, p -> navController.navigate(categoryRoute(id, p)) },
+                                    onOpenName = { name, id, p -> navController.navigate(nameRoute(name, id, p)) },
+                                )
+                                Tab.SETTINGS -> SettingsScreen(
+                                    onOpenAccounts = { navController.navigate(AccountsRoute) },
+                                    onOpenCategories = { navController.navigate(CategoriesRoute) },
+                                    onOpenBackup = { navController.navigate(BackupRoute) },
+                                    onOpenPrivacy = { navController.navigate(PrivacyRoute) },
+                                    onDataWiped = {
+                                        navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
                 composable<CategoryDetailRoute> { entry ->
@@ -251,19 +258,6 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                         onOpenTransaction = { navController.navigate(EditTransactionRoute(it)) },
                     )
                 }
-                composable<SettingsRoute> {
-                    Tab {
-                        SettingsScreen(
-                            onOpenAccounts = { navController.navigate(AccountsRoute) },
-                            onOpenCategories = { navController.navigate(CategoriesRoute) },
-                            onOpenBackup = { navController.navigate(BackupRoute) },
-                            onOpenPrivacy = { navController.navigate(PrivacyRoute) },
-                            onDataWiped = {
-                                navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
-                            },
-                        )
-                    }
-                }
                 composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
                 composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
                 composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
@@ -282,8 +276,8 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
                     exit = slideOutVertically(slide) { it * 2 } + fadeOut(Motion.fade()),
                 ) {
                     TabBar(
-                        isSelected = { item -> destination?.hierarchy?.any { it.hasRoute(item.route::class) } == true },
-                        onSelect = { navController.navigateTopLevel(it.route) },
+                        position = { pager.currentPage + pager.currentPageOffsetFraction },
+                        onSelect = openTab,
                         onAdd = { navController.navigate(EditTransactionRoute()) },
                     )
                 }
@@ -292,24 +286,20 @@ fun FinanceAppRoot(onboardingDone: Boolean) {
     }
 }
 
-@Composable
-private fun Tab(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalBottomBarHeight provides TabBarSpace, content = content)
-}
-
 /**
  * The floating glass tab bar, with "new transaction" as a separate glass button beside it,
  * as Apple places a search button. The pill behind the selected tab glides with Motion.snappy.
  */
 @Composable
 private fun TabBar(
-    isSelected: (TopLevelDestination) -> Boolean,
-    onSelect: (TopLevelDestination) -> Unit,
+    position: () -> Float,
+    onSelect: (Tab) -> Unit,
     onAdd: () -> Unit,
 ) {
     val c = AppTheme.colors
-    val selectedIndex = topLevelDestinations.indexOfFirst(isSelected).coerceAtLeast(0)
-    val position by animateFloatAsState(selectedIndex.toFloat(), Motion.snappy(), label = "tab")
+    // The pager's scroll position, so the pill tracks a swipe as it happens.
+    val at = position()
+    val selectedIndex = at.roundToInt().coerceIn(0, Tab.entries.lastIndex)
     Row(
         Modifier
             .fillMaxWidth()
@@ -325,17 +315,17 @@ private fun TabBar(
                 .glass(AppShapes.capsule)
                 .padding(4.dp),
         ) {
-            val tabWidth = maxWidth / topLevelDestinations.size
+            val tabWidth = maxWidth / Tab.entries.size
             Box(
                 Modifier
-                    .offset(x = tabWidth * position)
+                    .offset(x = tabWidth * at)
                     .width(tabWidth)
                     .fillMaxHeight()
                     .clip(AppShapes.capsule)
                     .background(c.label.copy(alpha = if (c.isDark) 0.14f else 0.07f)),
             )
             Row(Modifier.fillMaxSize()) {
-                topLevelDestinations.forEachIndexed { i, item ->
+                Tab.entries.forEachIndexed { i, item ->
                     val selected = i == selectedIndex
                     val tint = if (selected) c.accent else c.label
                     Column(
