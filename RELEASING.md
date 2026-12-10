@@ -41,6 +41,13 @@ key update it in place and keep your data. A build from the Play Store is signed
 Google's key instead, so switching between the two means uninstalling, which erases the
 app's data: make a backup first.
 
+## The privacy policy
+
+`PRIVACY.md` is the single copy. The build bundles it into the app, where Settings → Privacy
+Policy shows it, and its GitHub page is the link given to Play. Edit only that file, and
+change its effective date when the meaning changes. A unit test checks that the app can
+still lay it out, so keep to headings (`##`), paragraphs, `-` bullets and `**bold**`.
+
 ## Store listing assets
 
 Everything Play asks for is in `fastlane/metadata/android/en-US/`:
@@ -56,6 +63,20 @@ Everything Play asks for is in `fastlane/metadata/android/en-US/`:
 | Release notes | `changelogs/<versionCode>.txt` |
 
 The icon and feature graphic come from `python tools/make_store_art.py`.
+
+## Renaming the app
+
+The visible name can change at any time, also after publishing. The package ID cannot.
+Change the name in:
+
+1. `app/src/main/res/values/strings.xml` (`app_name`): the home screen label, the welcome
+   and lock screens and the fingerprint prompt all read it from here.
+2. `fastlane/metadata/android/en-US/title.txt` (30 characters at most), then run
+   `python tools/make_store_art.py` to redraw the feature graphic with it.
+3. The text: `full_description.txt`, `PRIVACY.md` and `README.md`.
+4. The Play Console store listing, by pasting the new title.
+
+Search for the old name afterwards (`git grep "Old Name"`) to catch anything left.
 
 ## First publication on Google Play
 
@@ -76,7 +97,7 @@ account are enough: add their email addresses to the closed testing track.
 
 | Section | Answer |
 | --- | --- |
-| Privacy policy | `https://github.com/KawasakiCode/Financial-Tracking-App/blob/main/PRIVACY.md` (the repository must be public) |
+| Privacy policy | `https://github.com/KawasakiCode/Financial-Tracking-App/blob/main/PRIVACY.md` (the repository must be public). Play also expects the policy inside the app: it is under Settings → Privacy Policy. |
 | App access | All functionality is available without special access |
 | Ads | No ads |
 | Content rating | Fill in the questionnaire; category *Utility/Productivity*. Answer no to violence, sexuality, gambling, user interaction and sharing location. |
