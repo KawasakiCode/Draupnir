@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.financetracker.ui.theme.AppShapes
 import app.financetracker.ui.theme.AppTheme
@@ -51,11 +53,13 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
+import kotlin.math.roundToInt
 
 /** Space the floating tab bar takes at the bottom of tab screens; provided by the app root. */
 val LocalBottomBarHeight = compositionLocalOf { 0.dp }
 
 private val BarHeight = 56.dp
+private val ActionHeight = 44.dp
 private const val LARGE_TITLE_KEY = "__large_title"
 
 /**
@@ -173,7 +177,7 @@ fun AppScreen(
                         .padding(horizontal = 96.dp)
                         .alpha(titleAlpha),
                 )
-                if (actions != null) {
+                if (actions != null && !largeTitle) {
                     Row(
                         Modifier.align(Alignment.CenterEnd),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -181,6 +185,27 @@ fun AppScreen(
                         content = actions,
                     )
                 }
+            }
+
+            // With a large title, the actions sit level with it and ride up as it scrolls away,
+            // then stay in the bar. They live outside the list: glass cannot sit inside the
+            // content it shows through.
+            if (actions != null && largeTitle) {
+                Row(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 16.dp)
+                        .height(ActionHeight)
+                        .offset {
+                            val barCenter = (top + BarHeight / 2).toPx()
+                            val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == LARGE_TITLE_KEY }
+                            val titleCenter = item?.let { (top + BarHeight).toPx() + it.offset + it.size / 2f } ?: barCenter
+                            IntOffset(0, (maxOf(barCenter, titleCenter) - ActionHeight.toPx() / 2).roundToInt())
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = actions,
+                )
             }
         }
     }
