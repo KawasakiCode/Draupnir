@@ -17,7 +17,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "app.financetracker"
+    namespace = "app.draupnir"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -25,8 +25,8 @@ android {
     }
 
     defaultConfig {
-        // Permanent once on Google Play. The Kotlin package (namespace) is separate and may change.
-        applicationId = "io.github.kawasakicode.financetracker"
+        // Permanent once on Google Play: never change it after the first upload.
+        applicationId = "app.draupnir"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

@@ -1,0 +1,120 @@
+package app.draupnir.data
+
+import app.draupnir.data.db.CategoryEntity
+import app.draupnir.data.db.TransactionEntity
+import app.draupnir.domain.CategoryKind
+import app.draupnir.domain.TransactionType
+import java.time.LocalDate
+import kotlin.math.pow
+import kotlin.random.Random
+
+object DefaultData {
+
+    /** Category colours, also offered in the category editor. */
+    val palette = listOf(
+        0xFF4CAF50, 0xFFFF7043, 0xFF42A5F5, 0xFF8D6E63, 0xFFFFCA28, 0xFFEF5350, 0xFFAB47BC,
+        0xFF26C6DA, 0xFF5C6BC0, 0xFF29B6F6, 0xFF9CCC65, 0xFFEC407A, 0xFF78909C,
+    )
+
+    /** Quick picks in the category editor; any emoji can also be typed. */
+    val suggestedEmojis = listOf(
+        // Solid, colourful emoji first: thin line drawings such as 🛒 almost vanish on a
+        // coloured badge, so they are offered but never picked by default.
+        "🍎", "🍽️", "☕", "🥤", "🍺", "🍔", "🍕", "🛒",
+        "🚌", "🚗", "⛽", "🏠", "💡", "📱", "💻",
+        "💊", "🏋️", "🛍️", "👕", "🎬", "🎮",
+        "🎵", "📚", "✈️", "🎁", "🐶", "👶", "🚬",
+        "💼", "💰", "🏦", "🔁", "📦",
+    )
+
+    private val expense = listOf(
+        "Groceries" to "🍎",
+        "Restaurants" to "🍽️",
+        "Transport" to "🚌",
+        "Housing" to "🏠",
+        "Utilities" to "💡",
+        "Health" to "💊",
+        "Shopping" to "🛍️",
+        "Entertainment" to "🎬",
+        "Subscriptions" to "🔁",
+        "Travel" to "✈️",
+        "Education" to "📚",
+        "Gifts" to "🎁",
+        "Other" to "📦",
+    )
+
+    private val income = listOf(
+        "Salary" to "💼",
+        "Freelance" to "🧾",
+        "Gifts" to "🎁",
+        "Interest" to "🏦",
+        "Other" to "💰",
+    )
+
+    fun categories(): List<CategoryEntity> =
+        expense.mapIndexed { i, (name, emoji) ->
+            CategoryEntity(name = name, kind = CategoryKind.EXPENSE, emoji = emoji, color = palette[i % palette.size], sortOrder = i)
+        } + income.mapIndexed { i, (name, emoji) ->
+            CategoryEntity(name = name, kind = CategoryKind.INCOME, emoji = emoji, color = palette[(i + 3) % palette.size], sortOrder = i)
+        }
+
+    /**
+     * Realistic-looking demo data for the last two months plus the current month, so the
+     * prototype can be explored without typing everything in. Deterministic (fixed seed).
+     */
+    fun sampleTransactions(
+        mainAccountId: Long,
+        savingsAccountId: Long,
+        categoryIds: Map<Pair<CategoryKind, String>, Long>,
+        currencyDigits: Int,
+        today: LocalDate = LocalDate.now(),
+    ): List<TransactionEntity> {
+        val rnd = Random(42)
+        val unit = 10.0.pow(currencyDigits)
+        fun money(major: Double): Long = (major * unit).toLong()
+        fun exp(name: String) = categoryIds[CategoryKind.EXPENSE to name]
+        fun inc(name: String) = categoryIds[CategoryKind.INCOME to name]
+
+        val out = mutableListOf<TransactionEntity>()
+        fun add(type: TransactionType, amount: Long, day: LocalDate, cat: Long?, payee: String, to: Long? = null, from: Long = mainAccountId) {
+            if (day.isAfter(today)) return
+            out += TransactionEntity(type = type, amount = amount, epochDay = day.toEpochDay(), accountId = from, toAccountId = to, categoryId = cat, payee = payee)
+        }
+
+        val start = today.withDayOfMonth(1).minusMonths(2)
+        var month = start
+        while (!month.isAfter(today)) {
+            add(TransactionType.INCOME, money(2850.0), month.withDayOfMonth(1), inc("Salary"), "Employer Ltd")
+            add(TransactionType.EXPENSE, money(950.0), month.withDayOfMonth(3), exp("Housing"), "Rent")
+            add(TransactionType.EXPENSE, money(62.0 + rnd.nextInt(30)), month.withDayOfMonth(8), exp("Utilities"), "Power & Water")
+            add(TransactionType.EXPENSE, money(12.99), month.withDayOfMonth(15), exp("Subscriptions"), "StreamFlix")
+            add(TransactionType.EXPENSE, money(9.99), month.withDayOfMonth(18), exp("Subscriptions"), "Music+")
+            add(TransactionType.EXPENSE, money(39.0), month.withDayOfMonth(2), exp("Transport"), "Monthly transit pass")
+            add(TransactionType.TRANSFER, money(300.0), month.withDayOfMonth(2), null, "Monthly savings", to = savingsAccountId)
+            if (rnd.nextBoolean()) add(TransactionType.INCOME, money(180.0 + rnd.nextInt(250)), month.withDayOfMonth(20), inc("Freelance"), "Side project")
+
+            var d = month
+            val end = month.plusMonths(1)
+            while (d.isBefore(end)) {
+                if (rnd.nextInt(3) == 0) add(TransactionType.EXPENSE, money(15.0 + rnd.nextInt(70) + rnd.nextInt(100) / 100.0), d, exp("Groceries"), listOf("FreshMart", "Corner Shop", "Market Hall").random(rnd))
+                if (rnd.nextInt(6) == 0) add(TransactionType.EXPENSE, money(11.0 + rnd.nextInt(35) + 0.5), d, exp("Restaurants"), listOf("Pizza Place", "Cafe Aroma", "Noodle Bar").random(rnd))
+                if (rnd.nextInt(12) == 0) add(TransactionType.EXPENSE, money(20.0 + rnd.nextInt(90)), d, exp("Shopping"), listOf("Bookstore", "Clothing Co", "Home Goods").random(rnd))
+                if (rnd.nextInt(14) == 0) add(TransactionType.EXPENSE, money(8.0 + rnd.nextInt(25)), d, exp("Entertainment"), listOf("Cinema", "Concert Hall").random(rnd))
+                if (rnd.nextInt(20) == 0) add(TransactionType.EXPENSE, money(6.0 + rnd.nextInt(40)), d, exp("Health"), "Pharmacy")
+                if (rnd.nextInt(10) == 0) add(TransactionType.EXPENSE, money(3.2), d, exp("Restaurants"), "Coffee")
+                d = d.plusDays(1)
+            }
+            month = month.plusMonths(1)
+        }
+        return out
+    }
+
+    /** Default monthly budgets used with the sample data, in major units. */
+    val sampleBudgets = mapOf(
+        "Groceries" to 400.0,
+        "Restaurants" to 150.0,
+        "Shopping" to 120.0,
+        "Entertainment" to 60.0,
+        "Subscriptions" to 25.0,
+    )
+}

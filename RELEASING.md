@@ -90,7 +90,7 @@ account are enough: add their email addresses to the closed testing track.
 ### 2. Create the app
 
 - App name: Draupnir: Expense Tracker · Default language: English · App · Free
-- Package name comes from the first upload: `io.github.kawasakicode.financetracker`.
+- Package name comes from the first upload: `app.draupnir`.
   It can never change.
 
 ### 3. App content (Policy → App content)
@@ -123,5 +123,5 @@ Reviews of a first release usually take a few days.
 
 F-Droid builds the app itself from this repository and reads the same `fastlane/` folder.
 To be listed, open a merge request at https://gitlab.com/fdroid/fdroiddata adding
-`metadata/io.github.kawasakicode.financetracker.yml`; their documentation explains the
+`metadata/app.draupnir.yml`; their documentation explains the
 format. Tag each release in Git (`git tag v1.0.0`) so F-Droid can find it.

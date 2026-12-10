@@ -77,7 +77,7 @@ Backups (`.ftbackup`) are encrypted with a password that is never stored in the 
 
 The key is PBKDF2-HMAC-SHA256(password, salt, iterations), 256 bits. The header is authenticated
 as GCM associated data. The plaintext is gzip-compressed JSON (`BackupFile` in
-[`backup/BackupFormat.kt`](app/src/main/java/app/financetracker/backup/BackupFormat.kt)). Anyone
+[`backup/BackupFormat.kt`](app/src/main/java/app/draupnir/backup/BackupFormat.kt)). Anyone
 with the password can decrypt a backup with standard tools; without it, nobody can.
 
 ## Tech stack
@@ -102,7 +102,7 @@ Or open the project in Android Studio and press Run.
 ## Project layout
 
 ```
-app/src/main/java/app/financetracker/
+app/src/main/java/app/draupnir/
 ├── backup/       Backup encryption, file format, export/import and automatic backups
 ├── data/         Room database, DAOs, DataStore settings, repository, default data
 ├── domain/       Pure Kotlin: money parsing/formatting, enums, date helpers
