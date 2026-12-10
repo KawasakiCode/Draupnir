@@ -97,7 +97,7 @@ account are enough: add their email addresses to the closed testing track.
 
 | Section | Answer |
 | --- | --- |
-| Privacy policy | `https://github.com/KawasakiCode/Financial-Tracking-App/blob/main/PRIVACY.md` (the repository must be public). Play also expects the policy inside the app: it is under Settings → Privacy Policy. |
+| Privacy policy | `https://github.com/KawasakiCode/Draupnir/blob/main/PRIVACY.md` (the repository must be public). Play also expects the policy inside the app: it is under Settings → Privacy Policy. |
 | App access | All functionality is available without special access |
 | Ads | No ads |
 | Content rating | Fill in the questionnaire; category *Utility/Productivity*. Answer no to violence, sexuality, gambling, user interaction and sharing location. |

@@ -49,4 +49,4 @@ If this policy changes, the new version will be published here with a new effect
 ## Contact
 
 Questions can be asked by opening an issue at
-https://github.com/KawasakiCode/Financial-Tracking-App/issues
+https://github.com/KawasakiCode/Draupnir/issues
