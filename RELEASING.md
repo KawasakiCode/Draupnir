@@ -89,7 +89,7 @@ account are enough: add their email addresses to the closed testing track.
 
 ### 2. Create the app
 
-- App name: Finance Tracker · Default language: English · App · Free
+- App name: Draupnir: Expense Tracker · Default language: English · App · Free
 - Package name comes from the first upload: `io.github.kawasakicode.financetracker`.
   It can never change.
 

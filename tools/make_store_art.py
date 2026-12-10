@@ -170,7 +170,8 @@ def write_feature_graphic(width=1024, height=500, supersample=2):
     # The drawn glyph spans x 31..77 and y 27..75 of the grid; size it by its height.
     g_left, g_right, g_top, g_bottom = 31, 77, 27, 75
     scale = 210 * supersample / (g_bottom - g_top)
-    title = (IMAGES.parent / "title.txt").read_text(encoding="utf-8").strip()  # the store name
+    # The store title is "Name: what it is"; the banner shows the name alone.
+    title = (IMAGES.parent / "title.txt").read_text(encoding="utf-8").strip().split(":")[0]
     subtitle = "Private. Offline. Yours."
     title_font, sub_font = inter(76 * supersample, 700), inter(36 * supersample, 500)
     draw = ImageDraw.Draw(img)

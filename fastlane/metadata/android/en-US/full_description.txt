@@ -1,4 +1,4 @@
-Track where your money goes, privately. Finance Tracker keeps everything on your phone: there is no account to create, no cloud, no ads and no tracking. The app does not even have permission to use the internet.
+Track where your money goes, privately. Draupnir keeps everything on your phone: there is no account to create, no cloud, no ads and no tracking. The app does not even have permission to use the internet.
 
 YOUR CATEGORIES, YOUR NAMES
 • Create your own categories with any emoji and colour, even while entering a transaction
@@ -21,5 +21,7 @@ THOUGHTFUL DESIGN
 • Clean, calm interface in light and dark
 • Fast entry: amount, category, done
 • Accounts for cash, bank, savings and credit, plus transfers between them
+
+Named after Odin's gold ring in Norse myth, which every ninth night drops eight new rings as heavy as itself.
 
 Free and open source under the GPLv3. The source code is on GitHub: https://github.com/KawasakiCode/Financial-Tracking-App

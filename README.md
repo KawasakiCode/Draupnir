@@ -1,4 +1,4 @@
-# Finance Tracker (working name)
+# Draupnir
 
 A private, offline personal finance tracker for Android.
 
@@ -127,7 +127,7 @@ Money is always stored as `Long` minor units (cents). Never use `Float`/`Double`
 
 ## License
 
-Copyright (C) 2026 the Finance Tracker contributors.
+Copyright (C) 2026 the Draupnir contributors.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the

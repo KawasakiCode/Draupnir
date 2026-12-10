@@ -1,1 +1,1 @@
-Finance Tracker
+Draupnir: Expense Tracker

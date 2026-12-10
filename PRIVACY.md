@@ -1,8 +1,8 @@
 # Privacy Policy
 
-**Finance Tracker** · Effective 10 December 2026
+**Draupnir** · Effective 10 December 2026
 
-Finance Tracker is an offline app. It does not collect, send or share any information about
+Draupnir is an offline app. It does not collect, send or share any information about
 you. This policy explains what the app stores and where.
 
 ## What the app stores
