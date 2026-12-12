@@ -10,8 +10,13 @@ import kotlin.random.Random
 
 object DefaultData {
 
-    /** The built-in category whose expenses repeat. */
+    /** The built-in categories whose transactions repeat. */
     const val SUBSCRIPTIONS = "Subscriptions"
+    const val SALARY = "Salary"
+
+    /** Whether a category of this name repeats unless the user decides otherwise. */
+    fun repeatsByDefault(kind: CategoryKind, name: String): Boolean =
+        name == if (kind == CategoryKind.EXPENSE) SUBSCRIPTIONS else SALARY
 
     /** Category colours, also offered in the category editor. */
     val palette = listOf(
@@ -47,7 +52,7 @@ object DefaultData {
     )
 
     private val income = listOf(
-        "Salary" to "💼",
+        SALARY to "💼",
         "Freelance" to "🧾",
         "Gifts" to "🎁",
         "Interest" to "🏦",
@@ -62,21 +67,30 @@ object DefaultData {
                 emoji = emoji,
                 color = palette[i % palette.size],
                 sortOrder = i,
-                subscription = name == SUBSCRIPTIONS,
+                subscription = repeatsByDefault(CategoryKind.EXPENSE, name),
             )
         } + income.mapIndexed { i, (name, emoji) ->
-            CategoryEntity(name = name, kind = CategoryKind.INCOME, emoji = emoji, color = palette[(i + 3) % palette.size], sortOrder = i)
+            CategoryEntity(
+                name = name,
+                kind = CategoryKind.INCOME,
+                emoji = emoji,
+                color = palette[(i + 3) % palette.size],
+                sortOrder = i,
+                subscription = repeatsByDefault(CategoryKind.INCOME, name),
+            )
         }
 
-    data class SampleSubscription(val name: String, val amount: Long, val firstCharge: LocalDate)
+    data class SampleSubscription(val type: TransactionType, val name: String, val amount: Long, val first: LocalDate)
 
-    /** Monthly subscriptions whose past charges are part of [sampleTransactions]. */
+    /** Monthly repeating transactions whose past ones are part of [sampleTransactions]. */
     fun sampleSubscriptions(currencyDigits: Int, today: LocalDate = LocalDate.now()): List<SampleSubscription> {
         val start = today.withDayOfMonth(1).minusMonths(2)
         val unit = 10.0.pow(currencyDigits)
         return listOf(
-            SampleSubscription("StreamFlix", (12.99 * unit).toLong(), start.withDayOfMonth(15)),
-            SampleSubscription("Music+", (9.99 * unit).toLong(), start.withDayOfMonth(18)),
+            SampleSubscription(TransactionType.INCOME, "Employer Ltd", (2850.0 * unit).toLong(), start),
+            SampleSubscription(TransactionType.TRANSFER, "Monthly savings", (300.0 * unit).toLong(), start.withDayOfMonth(2)),
+            SampleSubscription(TransactionType.EXPENSE, "StreamFlix", (12.99 * unit).toLong(), start.withDayOfMonth(15)),
+            SampleSubscription(TransactionType.EXPENSE, "Music+", (9.99 * unit).toLong(), start.withDayOfMonth(18)),
         )
     }
 
@@ -108,14 +122,17 @@ object DefaultData {
         val start = today.withDayOfMonth(1).minusMonths(2)
         var month = start
         while (!month.isAfter(today)) {
-            add(TransactionType.INCOME, money(2850.0), month.withDayOfMonth(1), inc("Salary"), "Employer Ltd")
+            sampleSubscriptions(currencyDigits, today).forEach {
+                val day = month.withDayOfMonth(it.first.dayOfMonth)
+                when (it.type) {
+                    TransactionType.INCOME -> add(it.type, it.amount, day, inc(SALARY), it.name)
+                    TransactionType.EXPENSE -> add(it.type, it.amount, day, exp(SUBSCRIPTIONS), it.name)
+                    TransactionType.TRANSFER -> add(it.type, it.amount, day, null, it.name, to = savingsAccountId)
+                }
+            }
             add(TransactionType.EXPENSE, money(950.0), month.withDayOfMonth(3), exp("Housing"), "Rent")
             add(TransactionType.EXPENSE, money(62.0 + rnd.nextInt(30)), month.withDayOfMonth(8), exp("Utilities"), "Power & Water")
-            sampleSubscriptions(currencyDigits, today).forEach {
-                add(TransactionType.EXPENSE, it.amount, month.withDayOfMonth(it.firstCharge.dayOfMonth), exp(SUBSCRIPTIONS), it.name)
-            }
             add(TransactionType.EXPENSE, money(39.0), month.withDayOfMonth(2), exp("Transport"), "Monthly transit pass")
-            add(TransactionType.TRANSFER, money(300.0), month.withDayOfMonth(2), null, "Monthly savings", to = savingsAccountId)
             if (rnd.nextBoolean()) add(TransactionType.INCOME, money(180.0 + rnd.nextInt(250)), month.withDayOfMonth(20), inc("Freelance"), "Side project")
 
             var d = month

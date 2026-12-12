@@ -101,7 +101,7 @@ private val TileGrey = Color(0xFF8E8E93)
 fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenSubscriptions: () -> Unit,
+    onOpenRepeating: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onDataWiped: () -> Unit,
@@ -159,7 +159,7 @@ fun SettingsScreen(
                     onClick = { pickTheme = true },
                 )
                 ListRow("Categories", leading = { IconTile(Icons.Rounded.Category, TileOrange) }, chevron = true, onClick = onOpenCategories)
-                ListRow("Subscriptions", leading = { IconTile(Icons.Rounded.Autorenew, TilePink) }, chevron = true, onClick = onOpenSubscriptions)
+                ListRow("Repeating", leading = { IconTile(Icons.Rounded.Autorenew, TilePink) }, chevron = true, onClick = onOpenRepeating)
             }
         }
 

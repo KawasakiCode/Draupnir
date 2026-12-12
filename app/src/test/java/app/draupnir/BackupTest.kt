@@ -36,7 +36,10 @@ class BackupTest {
         createdAt = 1_765_000_000_000,
         appVersion = "0.1.0",
         settings = BackupSettings("EUR", "DARK"),
-        accounts = listOf(BackupAccount(1, "Main", AccountType.CHECKING, "EUR", 125_050)),
+        accounts = listOf(
+            BackupAccount(1, "Main", AccountType.CHECKING, "EUR", 125_050),
+            BackupAccount(2, "Savings", AccountType.SAVINGS, "EUR", 0),
+        ),
         categories = listOf(
             BackupCategory(7, null, "Beverages", CategoryKind.EXPENSE, "🥤", 0xFF42A5F5, subscription = false),
             BackupCategory(8, null, "Streaming", CategoryKind.EXPENSE, "🎬", 0xFF5C6BC0, subscription = true),
@@ -48,6 +51,10 @@ class BackupTest {
         budgets = listOf(BackupBudget(2, 7, 3_000)),
         subscriptions = listOf(
             BackupSubscription(5, "StreamFlix", 1_299, SubscriptionInterval.QUARTERLY, 1, 8, "family plan", 20_010, 20_102),
+            BackupSubscription(
+                6, "Savings plan", 30_000, SubscriptionInterval.MONTHLY, 1, null, "", 20_000, 20_030,
+                type = TransactionType.TRANSFER, toAccountId = 2,
+            ),
         ),
     )
 
@@ -107,12 +114,13 @@ class BackupTest {
         val json = """{"contentVersion":1,"createdAt":1,"appVersion":"1.0.0","settings":{"currencyCode":"EUR"},
             "accounts":[{"id":1,"name":"Main","type":"CHECKING","currencyCode":"EUR","openingBalance":0}],
             "categories":[{"id":7,"name":"Beverages","kind":"EXPENSE","emoji":"🥤","color":1},
-                          {"id":9,"name":"Subscriptions","kind":"EXPENSE","emoji":"🔁","color":2}],
+                          {"id":9,"name":"Subscriptions","kind":"EXPENSE","emoji":"🔁","color":2},
+                          {"id":10,"name":"Salary","kind":"INCOME","emoji":"💼","color":3}],
             "transactions":[{"id":3,"type":"EXPENSE","amount":999,"epochDay":20000,"accountId":1,"categoryId":9,"name":"Music+"}],
             "budgets":[]}"""
         val gzipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
         val snapshot = BackupCodec.decode(gzipped).toSnapshot()
-        assertEquals(listOf(false, true), snapshot.categories.map { it.subscription })
+        assertEquals(listOf(false, true, true), snapshot.categories.map { it.subscription })
         assertEquals(null, snapshot.transactions.single().subscriptionId)
         assertEquals(0, snapshot.subscriptions.size)
     }

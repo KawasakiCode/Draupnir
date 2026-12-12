@@ -12,9 +12,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         AccountEntity::class, CategoryEntity::class, SubscriptionEntity::class, TransactionEntity::class, BudgetEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = AppDatabase.AddSubscriptions::class)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = AppDatabase.AddSubscriptions::class),
+        AutoMigration(from = 2, to = 3, spec = AppDatabase.AddRepeatingIncomeAndTransfers::class),
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
@@ -27,6 +30,12 @@ abstract class AppDatabase : RoomDatabase() {
     class AddSubscriptions : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) {
             db.execSQL("UPDATE categories SET subscription = 1 WHERE kind = 'EXPENSE' AND name = 'Subscriptions'")
+        }
+    }
+
+    class AddRepeatingIncomeAndTransfers : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE categories SET subscription = 1 WHERE kind = 'INCOME' AND name = 'Salary'")
         }
     }
 

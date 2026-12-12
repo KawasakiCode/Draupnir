@@ -49,13 +49,13 @@ data class CategoryEntity(
     val color: Long,
     val archived: Boolean = false,
     val sortOrder: Int = 0,
-    /** Expenses in this category can repeat: the editor asks how often. */
+    /** Transactions in this category can repeat: the editor asks how often. */
     @ColumnInfo(defaultValue = "0") val subscription: Boolean = false,
 )
 
 /**
- * A payment that repeats. The app adds a transaction for it on every due date; see
- * LedgerRepository.chargeDueSubscriptions.
+ * A transaction that repeats: a subscription, a salary or a transfer to savings. The app adds
+ * a transaction for it on every due date; see LedgerRepository.chargeDueSubscriptions.
  */
 @Entity(
     tableName = "subscriptions",
@@ -67,13 +67,19 @@ data class CategoryEntity(
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["toAccountId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
             entity = CategoryEntity::class,
             parentColumns = ["id"],
             childColumns = ["categoryId"],
             onDelete = ForeignKey.SET_NULL,
         ),
     ],
-    indices = [Index("accountId"), Index("categoryId")],
+    indices = [Index("accountId"), Index("toAccountId"), Index("categoryId")],
 )
 data class SubscriptionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -88,6 +94,9 @@ data class SubscriptionEntity(
     /** The next charge to add. Moves forward in the same transaction that adds one. */
     val nextDay: Long,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "EXPENSE") val type: TransactionType = TransactionType.EXPENSE,
+    /** Destination account for transfers, null otherwise. */
+    val toAccountId: Long? = null,
 )
 
 @Entity(
@@ -176,8 +185,9 @@ data class TransactionDetails(
 data class SubscriptionDetails(
     @Embedded val subscription: SubscriptionEntity,
     val accountName: String,
-    /** Charges pause while the account is archived. */
-    val accountArchived: Boolean,
+    val toAccountName: String?,
+    /** The archived account, if any, that pauses this until it is changed. */
+    val archivedAccountName: String?,
     val categoryName: String?,
     val categoryEmoji: String?,
     val categoryColor: Long?,

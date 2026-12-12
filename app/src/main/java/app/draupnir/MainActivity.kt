@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         appLock.onReturn(settings.value?.lockTimeout ?: LockTimeout.IMMEDIATELY)
-        // Add subscription charges that came due since the app was last open.
+        // Add repeating transactions that came due since the app was last open.
         lifecycleScope.launch { ledger.chargeDueSubscriptions() }
     }
 

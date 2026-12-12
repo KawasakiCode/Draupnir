@@ -98,6 +98,8 @@ data class BackupSubscription(
     val anchorDay: Long,
     val nextDay: Long,
     val createdAt: Long = 0,
+    val type: TransactionType = TransactionType.EXPENSE,
+    val toAccountId: Long? = null,
 )
 
 @Serializable
@@ -171,7 +173,10 @@ fun LedgerSnapshot.toBackup(settings: BackupSettings, appVersion: String, now: L
     },
     budgets = budgets.map { BackupBudget(it.id, it.categoryId, it.amount) },
     subscriptions = subscriptions.map {
-        BackupSubscription(it.id, it.payee, it.amount, it.interval, it.accountId, it.categoryId, it.note, it.anchorDay, it.nextDay, it.createdAt)
+        BackupSubscription(
+            it.id, it.payee, it.amount, it.interval, it.accountId, it.categoryId, it.note,
+            it.anchorDay, it.nextDay, it.createdAt, it.type, it.toAccountId,
+        )
     },
 )
 
@@ -180,9 +185,9 @@ fun BackupFile.toSnapshot() = LedgerSnapshot(
         AccountEntity(it.id, it.name, it.type, it.currencyCode, it.openingBalance, it.includeInNetWorth, it.archived, it.sortOrder, it.createdAt)
     },
     categories = categories.map {
-        // Older backups do not say which category repeats: it is the built-in one, as in the
+        // Older backups do not say which categories repeat: the built-in ones do, as in the
         // database upgrade.
-        val repeats = it.subscription ?: (it.kind == CategoryKind.EXPENSE && it.name == DefaultData.SUBSCRIPTIONS)
+        val repeats = it.subscription ?: DefaultData.repeatsByDefault(it.kind, it.name)
         CategoryEntity(it.id, it.parentId, it.name, it.kind, it.emoji, it.color, it.archived, it.sortOrder, repeats)
     },
     transactions = transactions.map {
@@ -193,6 +198,9 @@ fun BackupFile.toSnapshot() = LedgerSnapshot(
     },
     budgets = budgets.map { BudgetEntity(it.id, it.categoryId, it.amount) },
     subscriptions = subscriptions.map {
-        SubscriptionEntity(it.id, it.name, it.amount, it.interval, it.accountId, it.categoryId, it.note, it.anchorDay, it.nextDay, it.createdAt)
+        SubscriptionEntity(
+            it.id, it.name, it.amount, it.interval, it.accountId, it.categoryId, it.note,
+            it.anchorDay, it.nextDay, it.createdAt, it.type, it.toAccountId,
+        )
     },
 )

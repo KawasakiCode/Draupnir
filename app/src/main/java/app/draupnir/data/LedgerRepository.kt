@@ -147,13 +147,13 @@ class LedgerRepository(private val db: AppDatabase) {
 
     suspend fun lastCategoryForPayee(payee: String): Long? = transactions.lastCategoryForPayee(payee)
 
-    // ---- Subscriptions ----
+    // ---- Repeating transactions: subscriptions, salaries, savings transfers ----
     fun subscriptions(): Flow<List<SubscriptionDetails>> = subscriptions.observeDetails()
 
     fun subscription(id: Long): Flow<SubscriptionEntity?> = subscriptions.observeById(id)
 
     /**
-     * Makes [tx] the first payment of a subscription. A payment dated in the future is not
+     * Makes [tx] the first of a repeating transaction. One dated in the future is not
      * recorded yet: it becomes the first automatic charge. Returns the next charge date.
      */
     suspend fun startSubscription(
@@ -174,6 +174,8 @@ class LedgerRepository(private val db: AppDatabase) {
                 note = tx.note,
                 anchorDay = tx.epochDay,
                 nextDay = next.toEpochDay(),
+                type = tx.type,
+                toAccountId = tx.toAccountId,
             ),
         )
         if (paid) saveTransaction(tx.copy(subscriptionId = id))
@@ -207,10 +209,11 @@ class LedgerRepository(private val db: AppDatabase) {
             transactions.insertAll(
                 due.dates.map { date ->
                     TransactionEntity(
-                        type = TransactionType.EXPENSE,
+                        type = s.type,
                         amount = s.amount,
                         epochDay = date.toEpochDay(),
                         accountId = s.accountId,
+                        toAccountId = s.toAccountId,
                         categoryId = s.categoryId,
                         payee = s.payee,
                         note = s.note,
@@ -267,7 +270,7 @@ class LedgerRepository(private val db: AppDatabase) {
             )
             val ids = categories.getAll().associate { (it.kind to it.name) to it.id }
             val digits = Money.digits(currencyCode)
-            transactions.insertAll(DefaultData.sampleTransactions(mainId, savingsId, ids, digits, sampleSubscriptions(mainId, ids, digits)))
+            transactions.insertAll(DefaultData.sampleTransactions(mainId, savingsId, ids, digits, sampleSubscriptions(mainId, savingsId, ids, digits)))
             DefaultData.sampleBudgets.forEach { (name, major) ->
                 ids[CategoryKind.EXPENSE to name]?.let { catId ->
                     budgets.upsert(BudgetEntity(categoryId = catId, amount = (major * 10.0.pow(digits)).toLong()))
@@ -278,21 +281,28 @@ class LedgerRepository(private val db: AppDatabase) {
 
     /** Turns the repeating payments of the sample data into real subscriptions; returns their ids by name. */
     private suspend fun sampleSubscriptions(
-        accountId: Long,
+        mainAccountId: Long,
+        savingsAccountId: Long,
         categoryIds: Map<Pair<CategoryKind, String>, Long>,
         currencyDigits: Int,
     ): Map<String, Long> {
         val today = LocalDate.now()
-        return DefaultData.sampleSubscriptions(currencyDigits, today).associate { (name, amount, anchor) ->
-            name to subscriptions.insert(
+        return DefaultData.sampleSubscriptions(currencyDigits, today).associate { s ->
+            s.name to subscriptions.insert(
                 SubscriptionEntity(
-                    payee = name,
-                    amount = amount,
+                    payee = s.name,
+                    amount = s.amount,
                     interval = SubscriptionInterval.MONTHLY,
-                    accountId = accountId,
-                    categoryId = categoryIds[CategoryKind.EXPENSE to DefaultData.SUBSCRIPTIONS],
-                    anchorDay = anchor.toEpochDay(),
-                    nextDay = SubscriptionInterval.MONTHLY.firstAfter(anchor, today).toEpochDay(),
+                    accountId = mainAccountId,
+                    categoryId = when (s.type) {
+                        TransactionType.EXPENSE -> categoryIds[CategoryKind.EXPENSE to DefaultData.SUBSCRIPTIONS]
+                        TransactionType.INCOME -> categoryIds[CategoryKind.INCOME to DefaultData.SALARY]
+                        TransactionType.TRANSFER -> null
+                    },
+                    anchorDay = s.first.toEpochDay(),
+                    nextDay = SubscriptionInterval.MONTHLY.firstAfter(s.first, today).toEpochDay(),
+                    type = s.type,
+                    toAccountId = savingsAccountId.takeIf { s.type == TransactionType.TRANSFER },
                 ),
             )
         }

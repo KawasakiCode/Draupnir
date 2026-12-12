@@ -182,10 +182,8 @@ fun CategoryDialog(
             }
         }
 
-        if (kind == CategoryKind.EXPENSE) {
-            Section(footer = "Expenses here can repeat weekly, monthly, quarterly or yearly, and are added on their own.") {
-                ToggleRow("Subscription category", subscription, { subscription = it })
-            }
+        Section(footer = "Transactions here can repeat weekly, monthly, quarterly or yearly, and are then added on their own.") {
+            ToggleRow("Repeating category", subscription, { subscription = it })
         }
 
         if (initial != null && (onToggleHidden != null || onDelete != null)) {

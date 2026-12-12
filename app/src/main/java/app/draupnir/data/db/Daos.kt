@@ -284,10 +284,12 @@ interface BudgetDao {
 interface SubscriptionDao {
     @Query(
         """
-        SELECT s.*, a.name AS accountName, a.archived AS accountArchived,
+        SELECT s.*, a.name AS accountName, ta.name AS toAccountName,
+               CASE WHEN a.archived THEN a.name WHEN ta.archived THEN ta.name END AS archivedAccountName,
                c.name AS categoryName, c.emoji AS categoryEmoji, c.color AS categoryColor
         FROM subscriptions s
         JOIN accounts a ON a.id = s.accountId
+        LEFT JOIN accounts ta ON ta.id = s.toAccountId
         LEFT JOIN categories c ON c.id = s.categoryId
         ORDER BY s.nextDay, s.payee COLLATE NOCASE
         """,
@@ -300,8 +302,10 @@ interface SubscriptionDao {
     /** Subscriptions with at least one charge to add; archived accounts are left alone. */
     @Query(
         """
-        SELECT s.* FROM subscriptions s JOIN accounts a ON a.id = s.accountId
-        WHERE s.nextDay <= :today AND a.archived = 0
+        SELECT s.* FROM subscriptions s
+        JOIN accounts a ON a.id = s.accountId
+        LEFT JOIN accounts ta ON ta.id = s.toAccountId
+        WHERE s.nextDay <= :today AND a.archived = 0 AND COALESCE(ta.archived, 0) = 0
         """,
     )
     suspend fun getDue(today: Long): List<SubscriptionEntity>

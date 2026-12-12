@@ -217,7 +217,7 @@ private fun AccountSheet(
     if (confirmDelete && initial != null) {
         AppAlert(
             title = "Delete “${initial.name}”?",
-            message = "All transactions and subscriptions in this account will be deleted too. Archive it instead to keep its history.",
+            message = "All transactions in this account, repeating ones included, will be deleted too. Archive it instead to keep its history.",
             actions = listOf(
                 AlertAction("Cancel", ActionStyle.Cancel) { confirmDelete = false },
                 AlertAction("Delete", ActionStyle.Destructive) { onDelete(initial) },
