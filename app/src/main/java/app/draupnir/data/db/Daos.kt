@@ -279,3 +279,54 @@ interface BudgetDao {
     @Query("DELETE FROM budgets")
     suspend fun deleteAll()
 }
+
+@Dao
+interface SubscriptionDao {
+    @Query(
+        """
+        SELECT s.*, a.name AS accountName, a.archived AS accountArchived,
+               c.name AS categoryName, c.emoji AS categoryEmoji, c.color AS categoryColor
+        FROM subscriptions s
+        JOIN accounts a ON a.id = s.accountId
+        LEFT JOIN categories c ON c.id = s.categoryId
+        ORDER BY s.nextDay, s.payee COLLATE NOCASE
+        """,
+    )
+    fun observeDetails(): Flow<List<SubscriptionDetails>>
+
+    @Query("SELECT * FROM subscriptions WHERE id = :id")
+    fun observeById(id: Long): Flow<SubscriptionEntity?>
+
+    /** Subscriptions with at least one charge to add; archived accounts are left alone. */
+    @Query(
+        """
+        SELECT s.* FROM subscriptions s JOIN accounts a ON a.id = s.accountId
+        WHERE s.nextDay <= :today AND a.archived = 0
+        """,
+    )
+    suspend fun getDue(today: Long): List<SubscriptionEntity>
+
+    @Insert
+    suspend fun insert(subscription: SubscriptionEntity): Long
+
+    @Update
+    suspend fun update(subscription: SubscriptionEntity)
+
+    @Query("UPDATE subscriptions SET nextDay = :nextDay WHERE id = :id")
+    suspend fun setNextDay(id: Long, nextDay: Long)
+
+    @Query("DELETE FROM subscriptions WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("UPDATE subscriptions SET amount = CAST(ROUND(amount * :factor) AS INTEGER)")
+    suspend fun scaleAmounts(factor: Double)
+
+    @Query("SELECT * FROM subscriptions")
+    suspend fun getAll(): List<SubscriptionEntity>
+
+    @Insert
+    suspend fun insertAll(subscriptions: List<SubscriptionEntity>)
+
+    @Query("DELETE FROM subscriptions")
+    suspend fun deleteAll()
+}

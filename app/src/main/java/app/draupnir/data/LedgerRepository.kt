@@ -9,19 +9,25 @@ import app.draupnir.data.db.CategoryEntity
 import app.draupnir.data.db.CategorySpend
 import app.draupnir.data.db.DailyTotal
 import app.draupnir.data.db.NameSpend
+import app.draupnir.data.db.SubscriptionDetails
+import app.draupnir.data.db.SubscriptionEntity
 import app.draupnir.data.db.TransactionDetails
 import app.draupnir.data.db.TransactionEntity
 import app.draupnir.domain.AccountType
 import app.draupnir.domain.CategoryKind
 import app.draupnir.domain.DayRange
 import app.draupnir.domain.Money
+import app.draupnir.domain.SubscriptionInterval
 import app.draupnir.domain.TransactionType
 import app.draupnir.domain.dayRange
+import app.draupnir.domain.dueCharges
+import app.draupnir.domain.firstAutomatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.pow
 
@@ -31,6 +37,7 @@ data class LedgerSnapshot(
     val categories: List<CategoryEntity>,
     val transactions: List<TransactionEntity>,
     val budgets: List<BudgetEntity>,
+    val subscriptions: List<SubscriptionEntity> = emptyList(),
 )
 
 data class PeriodTotals(val income: Long = 0, val expense: Long = 0) {
@@ -59,6 +66,7 @@ class LedgerRepository(private val db: AppDatabase) {
     private val categories = db.categoryDao()
     private val transactions = db.transactionDao()
     private val budgets = db.budgetDao()
+    private val subscriptions = db.subscriptionDao()
 
     // ---- Accounts ----
     fun accountsWithBalance(): Flow<List<AccountWithBalance>> = accounts.observeWithBalance()
@@ -139,6 +147,81 @@ class LedgerRepository(private val db: AppDatabase) {
 
     suspend fun lastCategoryForPayee(payee: String): Long? = transactions.lastCategoryForPayee(payee)
 
+    // ---- Subscriptions ----
+    fun subscriptions(): Flow<List<SubscriptionDetails>> = subscriptions.observeDetails()
+
+    fun subscription(id: Long): Flow<SubscriptionEntity?> = subscriptions.observeById(id)
+
+    /**
+     * Makes [tx] the first payment of a subscription. A payment dated in the future is not
+     * recorded yet: it becomes the first automatic charge. Returns the next charge date.
+     */
+    suspend fun startSubscription(
+        tx: TransactionEntity,
+        interval: SubscriptionInterval,
+        today: LocalDate = LocalDate.now(),
+    ): LocalDate = db.withTransaction {
+        val date = LocalDate.ofEpochDay(tx.epochDay)
+        val paid = tx.id != 0L || !date.isAfter(today)
+        val next = if (paid) interval.firstAutomatic(date, today) else date
+        val id = subscriptions.insert(
+            SubscriptionEntity(
+                payee = tx.payee,
+                amount = tx.amount,
+                interval = interval,
+                accountId = tx.accountId,
+                categoryId = tx.categoryId,
+                note = tx.note,
+                anchorDay = tx.epochDay,
+                nextDay = next.toEpochDay(),
+            ),
+        )
+        if (paid) saveTransaction(tx.copy(subscriptionId = id))
+        chargeDueSubscriptions(today)
+        interval.firstAfter(date, maxOf(today, next.minusDays(1)))
+    }
+
+    /** Saves an edited charge and gives every future charge the same details. */
+    suspend fun saveChargeAndSubscription(tx: TransactionEntity, subscription: SubscriptionEntity) = db.withTransaction {
+        saveTransaction(tx)
+        saveSubscription(subscription)
+    }
+
+    suspend fun saveSubscription(subscription: SubscriptionEntity) = db.withTransaction {
+        subscriptions.update(subscription)
+        chargeDueSubscriptions()
+    }
+
+    /** Stops future charges. Charges already made stay, as ordinary transactions. */
+    suspend fun cancelSubscription(id: Long) = subscriptions.deleteById(id)
+
+    /**
+     * Adds a transaction for every subscription charge up to [today]. Runs whenever the app
+     * opens: nothing can be seen while it is closed, so charges need no background work, and
+     * any that were missed get their proper dates. Adding a charge and moving to the next date
+     * are one database transaction, so no charge can be added twice.
+     */
+    suspend fun chargeDueSubscriptions(today: LocalDate = LocalDate.now()) = db.withTransaction {
+        subscriptions.getDue(today.toEpochDay()).forEach { s ->
+            val due = s.interval.dueCharges(LocalDate.ofEpochDay(s.anchorDay), LocalDate.ofEpochDay(s.nextDay), today)
+            transactions.insertAll(
+                due.dates.map { date ->
+                    TransactionEntity(
+                        type = TransactionType.EXPENSE,
+                        amount = s.amount,
+                        epochDay = date.toEpochDay(),
+                        accountId = s.accountId,
+                        categoryId = s.categoryId,
+                        payee = s.payee,
+                        note = s.note,
+                        subscriptionId = s.id,
+                    )
+                },
+            )
+            subscriptions.setNextDay(s.id, due.next.toEpochDay())
+        }
+    }
+
     // ---- Budgets ----
     fun budgetProgress(month: YearMonth): Flow<List<BudgetProgress>> {
         val range = month.dayRange()
@@ -184,12 +267,34 @@ class LedgerRepository(private val db: AppDatabase) {
             )
             val ids = categories.getAll().associate { (it.kind to it.name) to it.id }
             val digits = Money.digits(currencyCode)
-            transactions.insertAll(DefaultData.sampleTransactions(mainId, savingsId, ids, digits))
+            transactions.insertAll(DefaultData.sampleTransactions(mainId, savingsId, ids, digits, sampleSubscriptions(mainId, ids, digits)))
             DefaultData.sampleBudgets.forEach { (name, major) ->
                 ids[CategoryKind.EXPENSE to name]?.let { catId ->
                     budgets.upsert(BudgetEntity(categoryId = catId, amount = (major * 10.0.pow(digits)).toLong()))
                 }
             }
+        }
+    }
+
+    /** Turns the repeating payments of the sample data into real subscriptions; returns their ids by name. */
+    private suspend fun sampleSubscriptions(
+        accountId: Long,
+        categoryIds: Map<Pair<CategoryKind, String>, Long>,
+        currencyDigits: Int,
+    ): Map<String, Long> {
+        val today = LocalDate.now()
+        return DefaultData.sampleSubscriptions(currencyDigits, today).associate { (name, amount, anchor) ->
+            name to subscriptions.insert(
+                SubscriptionEntity(
+                    payee = name,
+                    amount = amount,
+                    interval = SubscriptionInterval.MONTHLY,
+                    accountId = accountId,
+                    categoryId = categoryIds[CategoryKind.EXPENSE to DefaultData.SUBSCRIPTIONS],
+                    anchorDay = anchor.toEpochDay(),
+                    nextDay = SubscriptionInterval.MONTHLY.firstAfter(anchor, today).toEpochDay(),
+                ),
+            )
         }
     }
 
@@ -205,6 +310,7 @@ class LedgerRepository(private val db: AppDatabase) {
             transactions.scaleAmounts(factor)
             accounts.scaleOpeningBalances(factor)
             budgets.scaleAmounts(factor)
+            subscriptions.scaleAmounts(factor)
         }
         accounts.setCurrencyForAll(newCode)
     }
@@ -216,6 +322,7 @@ class LedgerRepository(private val db: AppDatabase) {
             categories = categories.getAllIncludingArchived(),
             transactions = transactions.getAll(),
             budgets = budgets.getAll(),
+            subscriptions = subscriptions.getAll(),
         )
     }
 
@@ -226,13 +333,17 @@ class LedgerRepository(private val db: AppDatabase) {
     suspend fun replaceAll(snapshot: LedgerSnapshot) = db.withTransaction {
         transactions.deleteAll()
         budgets.deleteAll()
+        subscriptions.deleteAll()
         categories.deleteAll()
         accounts.deleteAll()
         accounts.insertAll(snapshot.accounts)
         // Parents before children, for the category self-reference.
         categories.insertAll(snapshot.categories.sortedBy { it.parentId != null })
+        subscriptions.insertAll(snapshot.subscriptions)
         transactions.insertAll(snapshot.transactions)
         budgets.insertAll(snapshot.budgets)
+        // An older backup is behind: add what has been charged since it was made.
+        chargeDueSubscriptions()
     }
 
     suspend fun wipeAll() = withContext(Dispatchers.IO) {

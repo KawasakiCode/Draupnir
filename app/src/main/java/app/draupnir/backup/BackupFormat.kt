@@ -1,12 +1,15 @@
 package app.draupnir.backup
 
+import app.draupnir.data.DefaultData
 import app.draupnir.data.LedgerSnapshot
 import app.draupnir.data.db.AccountEntity
 import app.draupnir.data.db.BudgetEntity
 import app.draupnir.data.db.CategoryEntity
+import app.draupnir.data.db.SubscriptionEntity
 import app.draupnir.data.db.TransactionEntity
 import app.draupnir.domain.AccountType
 import app.draupnir.domain.CategoryKind
+import app.draupnir.domain.SubscriptionInterval
 import app.draupnir.domain.TransactionType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -30,6 +33,7 @@ data class BackupFile(
     val categories: List<BackupCategory>,
     val transactions: List<BackupTransaction>,
     val budgets: List<BackupBudget>,
+    val subscriptions: List<BackupSubscription> = emptyList(),
 ) {
     companion object {
         const val CONTENT_VERSION = 1
@@ -62,6 +66,8 @@ data class BackupCategory(
     val color: Long,
     val archived: Boolean = false,
     val sortOrder: Int = 0,
+    /** Null in backups made before subscriptions existed. */
+    val subscription: Boolean? = null,
 )
 
 @Serializable
@@ -77,6 +83,21 @@ data class BackupTransaction(
     val note: String = "",
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    val subscriptionId: Long? = null,
+)
+
+@Serializable
+data class BackupSubscription(
+    val id: Long,
+    val name: String,
+    val amount: Long,
+    val interval: SubscriptionInterval,
+    val accountId: Long,
+    val categoryId: Long? = null,
+    val note: String = "",
+    val anchorDay: Long,
+    val nextDay: Long,
+    val createdAt: Long = 0,
 )
 
 @Serializable
@@ -140,15 +161,18 @@ fun LedgerSnapshot.toBackup(settings: BackupSettings, appVersion: String, now: L
         BackupAccount(it.id, it.name, it.type, it.currencyCode, it.openingBalance, it.includeInNetWorth, it.archived, it.sortOrder, it.createdAt)
     },
     categories = categories.map {
-        BackupCategory(it.id, it.parentId, it.name, it.kind, it.emoji, it.color, it.archived, it.sortOrder)
+        BackupCategory(it.id, it.parentId, it.name, it.kind, it.emoji, it.color, it.archived, it.sortOrder, it.subscription)
     },
     transactions = transactions.map {
         BackupTransaction(
             it.id, it.type, it.amount, it.epochDay, it.accountId, it.toAccountId, it.categoryId,
-            it.payee, it.note, it.createdAt, it.updatedAt,
+            it.payee, it.note, it.createdAt, it.updatedAt, it.subscriptionId,
         )
     },
     budgets = budgets.map { BackupBudget(it.id, it.categoryId, it.amount) },
+    subscriptions = subscriptions.map {
+        BackupSubscription(it.id, it.payee, it.amount, it.interval, it.accountId, it.categoryId, it.note, it.anchorDay, it.nextDay, it.createdAt)
+    },
 )
 
 fun BackupFile.toSnapshot() = LedgerSnapshot(
@@ -156,13 +180,19 @@ fun BackupFile.toSnapshot() = LedgerSnapshot(
         AccountEntity(it.id, it.name, it.type, it.currencyCode, it.openingBalance, it.includeInNetWorth, it.archived, it.sortOrder, it.createdAt)
     },
     categories = categories.map {
-        CategoryEntity(it.id, it.parentId, it.name, it.kind, it.emoji, it.color, it.archived, it.sortOrder)
+        // Older backups do not say which category repeats: it is the built-in one, as in the
+        // database upgrade.
+        val repeats = it.subscription ?: (it.kind == CategoryKind.EXPENSE && it.name == DefaultData.SUBSCRIPTIONS)
+        CategoryEntity(it.id, it.parentId, it.name, it.kind, it.emoji, it.color, it.archived, it.sortOrder, repeats)
     },
     transactions = transactions.map {
         TransactionEntity(
             it.id, it.type, it.amount, it.epochDay, it.accountId, it.toAccountId, it.categoryId,
-            it.name, it.note, it.createdAt, it.updatedAt,
+            it.name, it.note, it.createdAt, it.updatedAt, it.subscriptionId,
         )
     },
     budgets = budgets.map { BudgetEntity(it.id, it.categoryId, it.amount) },
+    subscriptions = subscriptions.map {
+        SubscriptionEntity(it.id, it.name, it.amount, it.interval, it.accountId, it.categoryId, it.note, it.anchorDay, it.nextDay, it.createdAt)
+    },
 )

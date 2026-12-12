@@ -55,6 +55,7 @@ import app.draupnir.ui.design.ListRow
 import app.draupnir.ui.design.Section
 import app.draupnir.ui.design.SectionLabel
 import app.draupnir.ui.design.SegmentedControl
+import app.draupnir.ui.design.ToggleRow
 import app.draupnir.ui.design.pressable
 import app.draupnir.ui.theme.AppShapes
 import app.draupnir.ui.theme.AppTheme
@@ -96,6 +97,7 @@ fun CategoryDialog(
     var emoji by remember { mutableStateOf(initial?.emoji ?: DefaultData.suggestedEmojis.first()) }
     var color by remember { mutableStateOf(initial?.color ?: DefaultData.palette.random()) }
     var customEmoji by remember { mutableStateOf("") }
+    var subscription by remember { mutableStateOf(initial?.subscription ?: false) }
     val c = AppTheme.colors
 
     FormSheet(
@@ -106,7 +108,7 @@ fun CategoryDialog(
         onConfirm = {
             onSave(
                 (initial ?: CategoryEntity(name = "", kind = kind, emoji = emoji, color = color))
-                    .copy(name = name.trim(), emoji = emoji, color = color),
+                    .copy(name = name.trim(), emoji = emoji, color = color, subscription = subscription),
             )
         },
     ) {
@@ -177,6 +179,12 @@ fun CategoryDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+
+        if (kind == CategoryKind.EXPENSE) {
+            Section(footer = "Expenses here can repeat weekly, monthly, quarterly or yearly, and are added on their own.") {
+                ToggleRow("Subscription category", subscription, { subscription = it })
             }
         }
 

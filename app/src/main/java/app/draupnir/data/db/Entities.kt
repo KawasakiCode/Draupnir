@@ -1,5 +1,6 @@
 package app.draupnir.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -7,6 +8,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import app.draupnir.domain.AccountType
 import app.draupnir.domain.CategoryKind
+import app.draupnir.domain.SubscriptionInterval
 import app.draupnir.domain.TransactionType
 
 // All money amounts are Long minor units (cents). Dates are epoch days (LocalDate.toEpochDay()).
@@ -47,6 +49,45 @@ data class CategoryEntity(
     val color: Long,
     val archived: Boolean = false,
     val sortOrder: Int = 0,
+    /** Expenses in this category can repeat: the editor asks how often. */
+    @ColumnInfo(defaultValue = "0") val subscription: Boolean = false,
+)
+
+/**
+ * A payment that repeats. The app adds a transaction for it on every due date; see
+ * LedgerRepository.chargeDueSubscriptions.
+ */
+@Entity(
+    tableName = "subscriptions",
+    foreignKeys = [
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [Index("accountId"), Index("categoryId")],
+)
+data class SubscriptionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val payee: String,
+    val amount: Long,
+    val interval: SubscriptionInterval,
+    val accountId: Long,
+    val categoryId: Long? = null,
+    val note: String = "",
+    /** The charge all others are counted from, so dates do not drift after short months. */
+    val anchorDay: Long,
+    /** The next charge to add. Moves forward in the same transaction that adds one. */
+    val nextDay: Long,
+    val createdAt: Long = System.currentTimeMillis(),
 )
 
 @Entity(
@@ -70,8 +111,14 @@ data class CategoryEntity(
             childColumns = ["categoryId"],
             onDelete = ForeignKey.SET_NULL,
         ),
+        ForeignKey(
+            entity = SubscriptionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["subscriptionId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("accountId"), Index("toAccountId"), Index("categoryId"), Index("epochDay")],
+    indices = [Index("accountId"), Index("toAccountId"), Index("categoryId"), Index("epochDay"), Index("subscriptionId")],
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -87,6 +134,8 @@ data class TransactionEntity(
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    /** The subscription this is a charge of. */
+    val subscriptionId: Long? = null,
 )
 
 /** A monthly spending limit for one expense category. */
@@ -119,6 +168,16 @@ data class TransactionDetails(
     @Embedded val tx: TransactionEntity,
     val accountName: String,
     val toAccountName: String?,
+    val categoryName: String?,
+    val categoryEmoji: String?,
+    val categoryColor: Long?,
+)
+
+data class SubscriptionDetails(
+    @Embedded val subscription: SubscriptionEntity,
+    val accountName: String,
+    /** Charges pause while the account is archived. */
+    val accountArchived: Boolean,
     val categoryName: String?,
     val categoryEmoji: String?,
     val categoryColor: Long?,

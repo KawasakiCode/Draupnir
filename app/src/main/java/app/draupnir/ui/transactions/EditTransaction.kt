@@ -33,11 +33,14 @@ import androidx.lifecycle.viewModelScope
 import app.draupnir.data.LedgerRepository
 import app.draupnir.data.db.AccountEntity
 import app.draupnir.data.db.CategoryEntity
+import app.draupnir.data.db.SubscriptionEntity
 import app.draupnir.data.db.TransactionEntity
 import app.draupnir.data.prefs.SettingsRepository
 import app.draupnir.domain.CategoryKind
 import app.draupnir.domain.Money
+import app.draupnir.domain.SubscriptionInterval
 import app.draupnir.domain.TransactionType
+import app.draupnir.domain.firstAutomatic
 import app.draupnir.domain.shortLabel
 import app.draupnir.ui.categories.CategoryDialog
 import app.draupnir.ui.design.ActionRow
@@ -50,11 +53,13 @@ import app.draupnir.ui.design.BarButton
 import app.draupnir.ui.design.Chip
 import app.draupnir.ui.design.DatePickerSheet
 import app.draupnir.ui.design.FieldRow
+import app.draupnir.ui.design.LocalOverlays
 import app.draupnir.ui.design.OptionSheet
 import app.draupnir.ui.design.PickerRow
 import app.draupnir.ui.design.Section
 import app.draupnir.ui.design.SectionLabel
 import app.draupnir.ui.design.SegmentedControl
+import app.draupnir.ui.subscriptions.SubscriptionSheet
 import app.draupnir.ui.theme.AppTheme
 import app.draupnir.ui.theme.tabular
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +68,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
@@ -93,6 +99,20 @@ class EditTransactionViewModel(
     var payeeSuggestions by mutableStateOf<List<String>>(emptyList())
         private set
 
+    /** How often a new subscription repeats; null means just this once. */
+    var repeat by mutableStateOf(if (isNew) SubscriptionInterval.MONTHLY else null)
+
+    /** Set when an edited charge needs an answer: this one only, or future ones too? */
+    var askScope by mutableStateOf(false)
+
+    private var original: TransactionEntity? = null
+    private val subscriptionId = MutableStateFlow<Long?>(null)
+
+    /** The subscription this transaction is a charge of, if any. */
+    val subscription: StateFlow<SubscriptionEntity?> = subscriptionId
+        .flatMapLatest { if (it == null) flowOf(null) else repo.subscription(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private var allPayees: List<String> = emptyList()
     private var userPickedCategory = false
     private var saving = false
@@ -109,6 +129,8 @@ class EditTransactionViewModel(
             allPayees = repo.recentPayees()
             if (!isNew) {
                 repo.getTransaction(id)?.let { tx ->
+                    original = tx
+                    subscriptionId.value = tx.subscriptionId
                     changeType(tx.type)
                     amountText = Money.toInputText(tx.amount, currency)
                     accountId = tx.accountId
@@ -166,7 +188,16 @@ class EditTransactionViewModel(
         }
     }
 
-    fun save(onDone: () -> Unit) {
+    /** Whether "Repeats" is offered: an expense in a subscription category, not yet linked to one. */
+    fun canRepeat(linked: SubscriptionEntity?, categories: List<CategoryEntity>): Boolean =
+        type == TransactionType.EXPENSE && linked == null && categories.any { it.id == categoryId && it.subscription }
+
+    /**
+     * Saves and calls [onDone] with a message worth showing, if any. [future] says whether an
+     * edited subscription charge also changes the ones to come; when that is not known yet,
+     * [askScope] is set instead and nothing is saved.
+     */
+    fun save(future: Boolean? = null, onDone: (String?) -> Unit) {
         val amount = Money.parse(amountText, currency)
         val from = accountId
         error = when {
@@ -179,22 +210,53 @@ class EditTransactionViewModel(
         if (error != null || saving) return
         saving = true
         viewModelScope.launch {
-            repo.saveTransaction(
-                TransactionEntity(
-                    id = id,
-                    type = type,
-                    amount = amount!!,
-                    epochDay = date.toEpochDay(),
-                    accountId = from!!,
-                    toAccountId = if (type == TransactionType.TRANSFER) toAccountId else null,
-                    categoryId = if (type == TransactionType.TRANSFER) null else categoryId,
-                    payee = payee.trim(),
-                    note = note.trim(),
-                ),
+            val old = original
+            // Read again rather than trusted: the subscription may have been stopped meanwhile.
+            val linked = old?.subscriptionId?.takeIf { type == TransactionType.EXPENSE }?.let { repo.subscription(it).first() }
+            val tx = (old ?: TransactionEntity(type = type, amount = amount!!, epochDay = 0, accountId = from!!)).copy(
+                type = type,
+                amount = amount!!,
+                epochDay = date.toEpochDay(),
+                accountId = from!!,
+                toAccountId = if (type == TransactionType.TRANSFER) toAccountId else null,
+                categoryId = if (type == TransactionType.TRANSFER) null else categoryId,
+                payee = payee.trim(),
+                note = note.trim(),
+                subscriptionId = linked?.id,
             )
-            onDone()
+            val interval = repeat?.takeIf { canRepeat(linked, categories.value) }
+            // Only what was edited moves to future charges: an old charge may have an old price.
+            val updated = if (linked == null) null else linked.copy(
+                amount = if (tx.amount != old.amount) tx.amount else linked.amount,
+                accountId = if (tx.accountId != old.accountId) tx.accountId else linked.accountId,
+                categoryId = if (tx.categoryId != old.categoryId) tx.categoryId else linked.categoryId,
+                payee = if (tx.payee != old.payee) tx.payee else linked.payee,
+                note = if (tx.note != old.note) tx.note else linked.note,
+            )
+            when {
+                interval != null -> {
+                    val next = repo.startSubscription(tx, interval)
+                    onDone("Repeats ${interval.label.lowercase()}. Next charge: ${next.shortLabel()}")
+                }
+                updated != null && updated != linked && future == null -> {
+                    saving = false
+                    askScope = true
+                }
+                updated != null && future == true -> {
+                    repo.saveChargeAndSubscription(tx, updated)
+                    onDone(null)
+                }
+                else -> {
+                    repo.saveTransaction(tx)
+                    onDone(null)
+                }
+            }
         }
     }
+
+    fun saveSubscription(subscription: SubscriptionEntity) = viewModelScope.launch { repo.saveSubscription(subscription) }
+
+    fun stopSubscription(id: Long) = viewModelScope.launch { repo.cancelSubscription(id) }
 
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
@@ -219,6 +281,14 @@ fun EditTransactionScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var creatingCategory by remember { mutableStateOf(false) }
     var pickingAccount by remember { mutableStateOf<AccountPick?>(null) }
+    var pickingRepeat by remember { mutableStateOf(false) }
+    var editingSubscription by remember { mutableStateOf(false) }
+    val subscription by vm.subscription.collectAsStateWithLifecycle()
+    val overlays = LocalOverlays.current
+    val saved: (String?) -> Unit = { message ->
+        message?.let(overlays::toast)
+        onDone()
+    }
     val amountFocus = remember { FocusRequester() }
     val c = AppTheme.colors
     val accountLabel = { a: AccountEntity -> "${a.type.emoji}  ${a.name}" }
@@ -229,7 +299,7 @@ fun EditTransactionScreen(
         title = if (vm.isNew) "New Transaction" else "Transaction",
         leading = if (vm.isNew) ({ BarButton("Cancel", onDone) }) else null,
         onBack = if (vm.isNew) null else onDone,
-        actions = { BarButton("Save", { vm.save(onDone) }, prominent = true) },
+        actions = { BarButton("Save", { vm.save(onDone = saved) }, prominent = true) },
     ) {
         item {
             val types = TransactionType.entries
@@ -299,6 +369,21 @@ fun EditTransactionScreen(
                         }
                         Chip("New", false, { creatingCategory = true }, leading = "+")
                     }
+                }
+            }
+        }
+
+        val linked = subscription
+        if (linked != null && vm.type == TransactionType.EXPENSE) {
+            item {
+                Section(footer = "Next charge: ${LocalDate.ofEpochDay(linked.nextDay).shortLabel()}, added automatically.") {
+                    PickerRow("Subscription", linked.interval.label, onClick = { editingSubscription = true })
+                }
+            }
+        } else if (vm.canRepeat(linked, categories)) {
+            item {
+                Section(footer = repeatFooter(vm.repeat, vm.date, vm.isNew)) {
+                    PickerRow("Repeats", vm.repeat?.label ?: "Never", onClick = { pickingRepeat = true })
                 }
             }
         }
@@ -379,16 +464,74 @@ fun EditTransactionScreen(
         )
     }
 
+    if (pickingRepeat) {
+        OptionSheet(
+            title = "Repeats",
+            options = listOf(null) + SubscriptionInterval.entries,
+            selected = vm.repeat,
+            label = { it?.label ?: "Never" },
+            onSelect = {
+                vm.repeat = it
+                pickingRepeat = false
+            },
+            onDismissRequest = { pickingRepeat = false },
+        )
+    }
+
+    subscription?.takeIf { editingSubscription }?.let { s ->
+        SubscriptionSheet(
+            initial = s,
+            accounts = accounts,
+            currency = vm.currency,
+            onDismiss = { editingSubscription = false },
+            onSave = {
+                vm.saveSubscription(it)
+                editingSubscription = false
+            },
+            onStop = {
+                vm.stopSubscription(s.id)
+                editingSubscription = false
+            },
+        )
+    }
+
+    if (vm.askScope) {
+        AppAlert(
+            title = "Change future charges too?",
+            message = "This is a charge of a subscription.",
+            actions = listOf(
+                AlertAction("This and Future Charges", ActionStyle.Primary) {
+                    vm.askScope = false
+                    vm.save(future = true, onDone = saved)
+                },
+                AlertAction("Only This Charge") {
+                    vm.askScope = false
+                    vm.save(future = false, onDone = saved)
+                },
+                AlertAction("Cancel", ActionStyle.Cancel) { vm.askScope = false },
+            ),
+        )
+    }
+
     if (confirmDelete) {
         AppAlert(
             title = "Delete this transaction?",
-            message = "This can't be undone.",
+            message = if (subscription != null) "Only this charge is deleted. The subscription goes on; stop it from its own row above."
+            else "This can't be undone.",
             actions = listOf(
                 AlertAction("Cancel", ActionStyle.Cancel) { confirmDelete = false },
                 AlertAction("Delete", ActionStyle.Destructive) { vm.delete(onDone) },
             ),
         )
     }
+}
+
+/** Says what saving will do: when the next charge is, or that there is none. */
+private fun repeatFooter(repeat: SubscriptionInterval?, date: LocalDate, isNew: Boolean): String {
+    if (repeat == null) return "Recorded once."
+    val today = LocalDate.now()
+    if (isNew && date.isAfter(today)) return "First charge: ${date.shortLabel()}, added automatically."
+    return "Next charge: ${dateLabel(repeat.firstAutomatic(date, today))}, added automatically."
 }
 
 private fun dateLabel(date: LocalDate): String {

@@ -21,6 +21,7 @@ import app.draupnir.ui.reports.CategoryDetailViewModel
 import app.draupnir.ui.reports.NameDetailViewModel
 import app.draupnir.ui.reports.ReportsViewModel
 import app.draupnir.ui.settings.SettingsViewModel
+import app.draupnir.ui.subscriptions.SubscriptionsViewModel
 import app.draupnir.ui.transactions.EditTransactionViewModel
 import app.draupnir.ui.transactions.TransactionsViewModel
 import android.os.SystemClock
@@ -51,6 +52,7 @@ val appModule = module {
     viewModelOf(::ReportsViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::CategoriesViewModel)
+    viewModelOf(::SubscriptionsViewModel)
     viewModel { (id: Long, period: Period) -> CategoryDetailViewModel(id, period, get(), get()) }
     viewModel { (name: String, id: Long, period: Period) -> NameDetailViewModel(name, id, period, get(), get()) }
 }

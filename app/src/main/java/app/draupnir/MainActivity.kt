@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import app.draupnir.data.LedgerRepository
 import app.draupnir.data.prefs.AppSettings
 import app.draupnir.data.prefs.SettingsRepository
 import app.draupnir.data.prefs.ThemeMode
@@ -34,6 +35,7 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     private val settingsRepository: SettingsRepository by inject()
     private val appLock: AppLock by inject()
+    private val ledger: LedgerRepository by inject()
     private lateinit var settings: StateFlow<AppSettings?>
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +76,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         appLock.onReturn(settings.value?.lockTimeout ?: LockTimeout.IMMEDIATELY)
+        // Add subscription charges that came due since the app was last open.
+        lifecycleScope.launch { ledger.chargeDueSubscriptions() }
     }
 
     override fun onStop() {

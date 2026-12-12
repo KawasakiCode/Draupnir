@@ -10,6 +10,9 @@ import kotlin.random.Random
 
 object DefaultData {
 
+    /** The built-in category whose expenses repeat. */
+    const val SUBSCRIPTIONS = "Subscriptions"
+
     /** Category colours, also offered in the category editor. */
     val palette = listOf(
         0xFF4CAF50, 0xFFFF7043, 0xFF42A5F5, 0xFF8D6E63, 0xFFFFCA28, 0xFFEF5350, 0xFFAB47BC,
@@ -36,7 +39,7 @@ object DefaultData {
         "Health" to "💊",
         "Shopping" to "🛍️",
         "Entertainment" to "🎬",
-        "Subscriptions" to "🔁",
+        SUBSCRIPTIONS to "🔁",
         "Travel" to "✈️",
         "Education" to "📚",
         "Gifts" to "🎁",
@@ -53,10 +56,29 @@ object DefaultData {
 
     fun categories(): List<CategoryEntity> =
         expense.mapIndexed { i, (name, emoji) ->
-            CategoryEntity(name = name, kind = CategoryKind.EXPENSE, emoji = emoji, color = palette[i % palette.size], sortOrder = i)
+            CategoryEntity(
+                name = name,
+                kind = CategoryKind.EXPENSE,
+                emoji = emoji,
+                color = palette[i % palette.size],
+                sortOrder = i,
+                subscription = name == SUBSCRIPTIONS,
+            )
         } + income.mapIndexed { i, (name, emoji) ->
             CategoryEntity(name = name, kind = CategoryKind.INCOME, emoji = emoji, color = palette[(i + 3) % palette.size], sortOrder = i)
         }
+
+    data class SampleSubscription(val name: String, val amount: Long, val firstCharge: LocalDate)
+
+    /** Monthly subscriptions whose past charges are part of [sampleTransactions]. */
+    fun sampleSubscriptions(currencyDigits: Int, today: LocalDate = LocalDate.now()): List<SampleSubscription> {
+        val start = today.withDayOfMonth(1).minusMonths(2)
+        val unit = 10.0.pow(currencyDigits)
+        return listOf(
+            SampleSubscription("StreamFlix", (12.99 * unit).toLong(), start.withDayOfMonth(15)),
+            SampleSubscription("Music+", (9.99 * unit).toLong(), start.withDayOfMonth(18)),
+        )
+    }
 
     /**
      * Realistic-looking demo data for the last two months plus the current month, so the
@@ -67,6 +89,8 @@ object DefaultData {
         savingsAccountId: Long,
         categoryIds: Map<Pair<CategoryKind, String>, Long>,
         currencyDigits: Int,
+        /** Subscription ids by name, to link each charge to its subscription. */
+        subscriptionIds: Map<String, Long> = emptyMap(),
         today: LocalDate = LocalDate.now(),
     ): List<TransactionEntity> {
         val rnd = Random(42)
@@ -78,7 +102,7 @@ object DefaultData {
         val out = mutableListOf<TransactionEntity>()
         fun add(type: TransactionType, amount: Long, day: LocalDate, cat: Long?, payee: String, to: Long? = null, from: Long = mainAccountId) {
             if (day.isAfter(today)) return
-            out += TransactionEntity(type = type, amount = amount, epochDay = day.toEpochDay(), accountId = from, toAccountId = to, categoryId = cat, payee = payee)
+            out += TransactionEntity(type = type, amount = amount, epochDay = day.toEpochDay(), accountId = from, toAccountId = to, categoryId = cat, payee = payee, subscriptionId = subscriptionIds[payee])
         }
 
         val start = today.withDayOfMonth(1).minusMonths(2)
@@ -87,8 +111,9 @@ object DefaultData {
             add(TransactionType.INCOME, money(2850.0), month.withDayOfMonth(1), inc("Salary"), "Employer Ltd")
             add(TransactionType.EXPENSE, money(950.0), month.withDayOfMonth(3), exp("Housing"), "Rent")
             add(TransactionType.EXPENSE, money(62.0 + rnd.nextInt(30)), month.withDayOfMonth(8), exp("Utilities"), "Power & Water")
-            add(TransactionType.EXPENSE, money(12.99), month.withDayOfMonth(15), exp("Subscriptions"), "StreamFlix")
-            add(TransactionType.EXPENSE, money(9.99), month.withDayOfMonth(18), exp("Subscriptions"), "Music+")
+            sampleSubscriptions(currencyDigits, today).forEach {
+                add(TransactionType.EXPENSE, it.amount, month.withDayOfMonth(it.firstCharge.dayOfMonth), exp(SUBSCRIPTIONS), it.name)
+            }
             add(TransactionType.EXPENSE, money(39.0), month.withDayOfMonth(2), exp("Transport"), "Monthly transit pass")
             add(TransactionType.TRANSFER, money(300.0), month.withDayOfMonth(2), null, "Monthly savings", to = savingsAccountId)
             if (rnd.nextBoolean()) add(TransactionType.INCOME, money(180.0 + rnd.nextInt(250)), month.withDayOfMonth(20), inc("Freelance"), "Side project")
@@ -115,6 +140,6 @@ object DefaultData {
         "Restaurants" to 150.0,
         "Shopping" to 120.0,
         "Entertainment" to 60.0,
-        "Subscriptions" to 25.0,
+        SUBSCRIPTIONS to 25.0,
     )
 }

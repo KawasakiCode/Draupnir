@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.Settings as AndroidSettings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.CurrencyExchange
@@ -91,6 +92,7 @@ private val TileBlue = Color(0xFF007AFF)
 private val TileGreen = Color(0xFF34C759)
 private val TileIndigo = Color(0xFF5856D6)
 private val TileOrange = Color(0xFFFF9500)
+private val TilePink = Color(0xFFFF2D55)
 private val TileTeal = Color(0xFF30B0C7)
 private val TileRed = Color(0xFFFF3B30)
 private val TileGrey = Color(0xFF8E8E93)
@@ -99,6 +101,7 @@ private val TileGrey = Color(0xFF8E8E93)
 fun SettingsScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onDataWiped: () -> Unit,
@@ -156,6 +159,7 @@ fun SettingsScreen(
                     onClick = { pickTheme = true },
                 )
                 ListRow("Categories", leading = { IconTile(Icons.Rounded.Category, TileOrange) }, chevron = true, onClick = onOpenCategories)
+                ListRow("Subscriptions", leading = { IconTile(Icons.Rounded.Autorenew, TilePink) }, chevron = true, onClick = onOpenSubscriptions)
             }
         }
 

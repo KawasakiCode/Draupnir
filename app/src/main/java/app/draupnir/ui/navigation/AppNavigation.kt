@@ -74,6 +74,7 @@ import app.draupnir.ui.reports.NameDetailScreen
 import app.draupnir.ui.reports.ReportsScreen
 import app.draupnir.ui.settings.PrivacyPolicyScreen
 import app.draupnir.ui.settings.SettingsScreen
+import app.draupnir.ui.subscriptions.SubscriptionsScreen
 import app.draupnir.ui.theme.AppShapes
 import app.draupnir.ui.theme.AppTheme
 import app.draupnir.ui.theme.Motion
@@ -100,6 +101,7 @@ import androidx.activity.compose.BackHandler
 @Serializable object TabsRoute
 @Serializable object AccountsRoute
 @Serializable object CategoriesRoute
+@Serializable object SubscriptionsRoute
 @Serializable object BackupRoute
 @Serializable object PrivacyRoute
 @Serializable data class EditTransactionRoute(val id: Long = 0L)
@@ -237,6 +239,7 @@ fun FinanceAppRoot(onboardingDone: Boolean, amountPrivacy: AmountPrivacy) {
                                     Tab.SETTINGS -> SettingsScreen(
                                         onOpenAccounts = { navController.navigate(AccountsRoute) },
                                         onOpenCategories = { navController.navigate(CategoriesRoute) },
+                                        onOpenSubscriptions = { navController.navigate(SubscriptionsRoute) },
                                         onOpenBackup = { navController.navigate(BackupRoute) },
                                         onOpenPrivacy = { navController.navigate(PrivacyRoute) },
                                         onDataWiped = {
@@ -269,6 +272,7 @@ fun FinanceAppRoot(onboardingDone: Boolean, amountPrivacy: AmountPrivacy) {
                     }
                     composable<AccountsRoute> { AccountsScreen(onBack = { navController.popBackStack() }) }
                     composable<CategoriesRoute> { CategoriesScreen(onBack = { navController.popBackStack() }) }
+                    composable<SubscriptionsRoute> { SubscriptionsScreen(onBack = { navController.popBackStack() }) }
                     composable<BackupRoute> { BackupScreen(onBack = { navController.popBackStack() }) }
                     composable<PrivacyRoute> { PrivacyPolicyScreen(onBack = { navController.popBackStack() }) }
                     composable<EditTransactionRoute> { entry ->
