@@ -206,11 +206,6 @@ private fun NetWorthCard(state: HomeState, onClick: () -> Unit) {
 @Composable
 private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
     val c = AppTheme.colors
-    val color = when {
-        b.fraction >= 1f -> c.expense
-        b.fraction >= 0.8f -> c.warning
-        else -> c.accent
-    }
     val daysLeft = YearMonth.now().atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth
     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -223,12 +218,12 @@ private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
                 modifier = Modifier.sensitive(),
             )
         }
-        ProgressBar(b.fraction, color)
+        ProgressBar(b.fraction, c.accent)
         Text(
-            if (b.fraction >= 1f) "Over by ${Money.format(-b.remaining, currency)}"
+            if (b.remaining < 0) "Over by ${Money.format(-b.remaining, currency)}"
             else "${Money.format(b.remaining, currency)} left · $daysLeft days to go",
             style = AppTheme.type.footnote,
-            color = if (b.fraction >= 1f) c.expense else c.secondaryLabel,
+            color = if (b.remaining < 0) c.expense else c.secondaryLabel,
             modifier = Modifier.sensitive(),
         )
     }

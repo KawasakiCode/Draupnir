@@ -115,13 +115,20 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                         color = c.label,
                         modifier = Modifier.sensitive(radius = 12.dp),
                     )
-                    ProgressBar(f, barColor(f), height = 8.dp)
+                    ProgressBar(f, c.accent, height = 8.dp)
                     if (state.month == YearMonth.now() && state.totalLimit > state.totalSpent) {
                         val daysLeft = (state.month.atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth + 1).coerceAtLeast(1)
                         Text(
                             "Safe to spend: ${Money.format((state.totalLimit - state.totalSpent) / daysLeft, state.currency)} a day",
                             style = AppTheme.type.subheadline,
                             color = c.secondaryLabel,
+                            modifier = Modifier.sensitive(),
+                        )
+                    } else if (state.totalSpent > state.totalLimit) {
+                        Text(
+                            "Over by ${Money.format(state.totalSpent - state.totalLimit, state.currency)}",
+                            style = AppTheme.type.subheadline,
+                            color = c.expense,
                             modifier = Modifier.sensitive(),
                         )
                     }
@@ -155,7 +162,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                                 modifier = Modifier.sensitive(),
                             )
                         }
-                        ProgressBar(b.fraction, barColor(b.fraction))
+                        ProgressBar(b.fraction, c.accent)
                     }
                 }
             }
@@ -178,13 +185,6 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
             onDelete = { vm.delete(it); editing = null },
         )
     }
-}
-
-@Composable
-private fun barColor(fraction: Float): Color = when {
-    fraction >= 1f -> AppTheme.colors.expense
-    fraction >= 0.8f -> AppTheme.colors.warning
-    else -> AppTheme.colors.accent
 }
 
 @Composable
