@@ -39,6 +39,7 @@ class MoneyTest {
         assertEquals("€12.40", Money.format(1240, "EUR", Locale.UK))
         assertEquals("+€5.00", Money.formatSigned(500, "EUR", Locale.UK))
         assertEquals("−€5.00", Money.formatSigned(-500, "EUR", Locale.UK))
+        assertEquals("€0.00", Money.formatSigned(0, "EUR", Locale.UK))
     }
 
     @Test fun `round trips input text`() {

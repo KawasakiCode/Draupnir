@@ -31,6 +31,7 @@ import app.draupnir.domain.TransactionType
 import app.draupnir.domain.shortLabel
 import app.draupnir.ui.components.EmojiBadge
 import app.draupnir.ui.components.StatRow
+import app.draupnir.ui.components.netColor
 import app.draupnir.ui.components.signedAmountColor
 import app.draupnir.ui.components.signedAmountText
 import app.draupnir.ui.design.ActionRow
@@ -126,7 +127,7 @@ fun RepeatingScreen(onBack: () -> Unit, vm: RepeatingViewModel = koinViewModel()
                         Stat(
                             "Net",
                             Money.formatSigned(income - spent, state.currency),
-                            if (income >= spent) c.label else c.expense,
+                            netColor(income - spent),
                             Modifier.weight(1f),
                         )
                     }

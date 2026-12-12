@@ -52,6 +52,7 @@ import app.draupnir.domain.shortLabel
 import app.draupnir.ui.components.EmojiBadge
 import app.draupnir.ui.components.PeriodSwitcher
 import app.draupnir.ui.components.StatRow
+import app.draupnir.ui.components.netColor
 import app.draupnir.ui.design.AppScreen
 import app.draupnir.ui.design.EmptyMessage
 import app.draupnir.ui.design.IconRowInset
@@ -165,8 +166,8 @@ fun ReportsScreen(
                 val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
                 Stat(
                     "Saved",
-                    if (state.totals.income > 0) "$rate%" else "–",
-                    if (rate >= 0) c.label else c.expense,
+                    if (state.totals.income > 0) "$rate%".replace('-', '−') else "–",
+                    netColor(rate.toLong()),
                     Modifier.weight(1f),
                 )
             }

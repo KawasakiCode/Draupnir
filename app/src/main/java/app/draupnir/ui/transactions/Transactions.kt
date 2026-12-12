@@ -27,6 +27,7 @@ import app.draupnir.domain.dayRange
 import app.draupnir.ui.components.MonthSwitcher
 import app.draupnir.ui.components.StatRow
 import app.draupnir.ui.components.TransactionRow
+import app.draupnir.ui.components.netColor
 import app.draupnir.ui.design.AppScreen
 import app.draupnir.ui.design.EmptyMessage
 import app.draupnir.ui.design.IconRowInset
@@ -106,7 +107,7 @@ fun TransactionsScreen(
                 Stat(
                     "Net",
                     Money.formatSigned(state.totals.net, state.currency),
-                    if (state.totals.net >= 0) c.label else c.expense,
+                    netColor(state.totals.net),
                     Modifier.weight(1f),
                 )
             }

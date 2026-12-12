@@ -162,6 +162,14 @@ fun signedAmountColor(type: TransactionType): Color = when (type) {
     TransactionType.TRANSFER -> AppTheme.colors.secondaryLabel
 }
 
+/** What is left after spending: green when positive, red when negative, neutral at zero. */
+@Composable
+fun netColor(net: Long): Color = when {
+    net > 0 -> AppTheme.colors.income
+    net < 0 -> AppTheme.colors.expense
+    else -> AppTheme.colors.label
+}
+
 fun signedAmountText(amount: Long, type: TransactionType, currency: String): String = when (type) {
     TransactionType.INCOME -> Money.formatSigned(amount, currency)
     TransactionType.EXPENSE -> Money.formatSigned(-amount, currency)
