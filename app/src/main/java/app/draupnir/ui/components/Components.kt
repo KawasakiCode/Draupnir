@@ -151,11 +151,11 @@ fun EmojiBadge(emoji: String, color: Color, size: Int = 40) {
     }
 }
 
-/** Income in green, spending in red, transfers in grey. */
+/** Income in green, spending in the normal text colour, transfers in grey. Red is kept for problems. */
 @Composable
 fun signedAmountColor(type: TransactionType): Color = when (type) {
     TransactionType.INCOME -> AppTheme.colors.income
-    TransactionType.EXPENSE -> AppTheme.colors.expense
+    TransactionType.EXPENSE -> AppTheme.colors.label
     TransactionType.TRANSFER -> AppTheme.colors.secondaryLabel
 }
 

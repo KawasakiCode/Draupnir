@@ -161,12 +161,12 @@ fun ReportsScreen(
         item {
             StatRow {
                 Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
-                Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.expense, Modifier.weight(1f))
+                Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.label, Modifier.weight(1f))
                 val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
                 Stat(
                     "Saved",
                     if (state.totals.income > 0) "$rate%" else "–",
-                    if (rate >= 0) c.income else c.expense,
+                    if (rate >= 0) c.label else c.expense,
                     Modifier.weight(1f),
                 )
             }
@@ -236,7 +236,7 @@ fun ReportsScreen(
                     }
                     Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         LegendDot(c.income, "Income")
-                        LegendDot(c.expense, "Spending")
+                        LegendDot(c.accent, "Spending")
                     }
                 }
             }
@@ -325,7 +325,7 @@ private fun CategoryLegendRow(s: CategorySpend, total: Long, currency: String, o
 @Composable
 private fun TrendBars(bars: List<MonthBar>, reveal: Float, modifier: Modifier) {
     val incomeC = AppTheme.colors.income
-    val expenseC = AppTheme.colors.expense
+    val expenseC = AppTheme.colors.accent
     val grid = AppTheme.colors.separator
     Canvas(modifier) {
         if (bars.isEmpty()) return@Canvas

@@ -122,11 +122,11 @@ fun RepeatingScreen(onBack: () -> Unit, vm: RepeatingViewModel = koinViewModel()
                     SectionLabel("Average per month")
                     StatRow {
                         Stat("Income", Money.format(income, state.currency), c.income, Modifier.weight(1f))
-                        Stat("Spent", Money.formatSigned(-spent, state.currency), c.expense, Modifier.weight(1f))
+                        Stat("Spent", Money.formatSigned(-spent, state.currency), c.label, Modifier.weight(1f))
                         Stat(
                             "Net",
                             Money.formatSigned(income - spent, state.currency),
-                            if (income >= spent) c.income else c.expense,
+                            if (income >= spent) c.label else c.expense,
                             Modifier.weight(1f),
                         )
                     }

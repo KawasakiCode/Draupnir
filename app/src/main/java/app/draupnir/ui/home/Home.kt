@@ -131,11 +131,11 @@ fun HomeScreen(
                 SectionTitle(state.month.label(), action = "Details", onAction = onOpenTransactions)
                 StatRow {
                     Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
-                    Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.expense, Modifier.weight(1f))
+                    Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.label, Modifier.weight(1f))
                     Stat(
                         "Net",
                         Money.formatSigned(state.totals.net, currency),
-                        if (state.totals.net >= 0) c.income else c.expense,
+                        if (state.totals.net >= 0) c.label else c.expense,
                         Modifier.weight(1f),
                     )
                 }

@@ -102,11 +102,11 @@ fun TransactionsScreen(
         item {
             StatRow {
                 Stat("Income", Money.format(state.totals.income, state.currency), c.income, Modifier.weight(1f))
-                Stat("Spent", Money.formatSigned(-state.totals.expense, state.currency), c.expense, Modifier.weight(1f))
+                Stat("Spent", Money.formatSigned(-state.totals.expense, state.currency), c.label, Modifier.weight(1f))
                 Stat(
                     "Net",
                     Money.formatSigned(state.totals.net, state.currency),
-                    if (state.totals.net >= 0) c.income else c.expense,
+                    if (state.totals.net >= 0) c.label else c.expense,
                     Modifier.weight(1f),
                 )
             }
