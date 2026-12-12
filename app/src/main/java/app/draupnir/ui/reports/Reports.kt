@@ -163,11 +163,10 @@ fun ReportsScreen(
             StatRow {
                 Stat("Income", Money.format(state.totals.income, currency), c.income, Modifier.weight(1f))
                 Stat("Spent", Money.formatSigned(-state.totals.expense, currency), c.label, Modifier.weight(1f))
-                val rate = if (state.totals.income > 0) (state.totals.net * 100 / state.totals.income).toInt() else 0
                 Stat(
                     "Saved",
-                    if (state.totals.income > 0) "$rate%".replace('-', '−') else "–",
-                    netColor(rate.toLong()),
+                    "${state.totals.savedPercent}%",
+                    netColor(state.totals.savedPercent.toLong()),
                     Modifier.weight(1f),
                 )
             }

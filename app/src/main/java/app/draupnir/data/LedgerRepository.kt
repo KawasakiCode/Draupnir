@@ -42,6 +42,9 @@ data class LedgerSnapshot(
 
 data class PeriodTotals(val income: Long = 0, val expense: Long = 0) {
     val net: Long get() = income - expense
+
+    /** Share of income that was not spent. Never below 0: overspending is what [net] shows. */
+    val savedPercent: Int get() = if (net > 0) (net * 100 / income).toInt() else 0
 }
 
 data class BudgetProgress(
