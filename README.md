@@ -25,6 +25,9 @@ A private, offline personal finance tracker for Android.
   - income vs expenses over time
 - Light and dark appearance in an Apple-inspired design with Liquid Glass bars, sheets and alerts
 - Currency relabeling (changes the symbol only, never converts amounts)
+- Subscriptions that record themselves: weekly, monthly, quarterly or yearly. Due charges are
+  added when the app opens, each on its own date, so nothing runs in the background. Any
+  expense category can be marked as a subscription category
 - Encrypted backups:
   - export to any location the system file picker offers, import on any phone (also from the
     first-launch screen); import previews the backup and warns before replacing everything
@@ -34,7 +37,7 @@ A private, offline personal finance tracker for Android.
   30 seconds, 1 minute or 5 minutes in the background, and hides the app's preview in recent
   apps (Android 13+)
 
-Planned next: recurring transactions, CSV export.
+Planned next: CSV export.
 
 ## App lock
 
