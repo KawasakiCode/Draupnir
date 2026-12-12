@@ -16,7 +16,7 @@ A private, offline personal finance tracker for Android.
 - Your own categories: create, rename, pick any emoji and colour, hide or delete, even mid-entry
 - Every transaction has a name (e.g. "Monster"); known names are suggested and remember their category
 - Transaction list by month, grouped by day, with search
-- Monthly budgets per category, with a "safe to spend per day" figure
+- Monthly budgets per category, with bars that warn at a percentage you choose, and a "safe to spend per day" figure
 - Reports for a month, a year or all time:
   - spending by category (donut), or by name: same names are added up, with their share of
     their category and of all spending

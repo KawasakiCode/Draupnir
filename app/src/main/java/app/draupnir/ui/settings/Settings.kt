@@ -5,6 +5,9 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Autorenew
@@ -16,15 +19,22 @@ import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -33,6 +43,7 @@ import app.draupnir.data.LedgerRepository
 import app.draupnir.data.prefs.AppSettings
 import app.draupnir.data.prefs.SettingsRepository
 import app.draupnir.data.prefs.ThemeMode
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.Money
 import app.draupnir.security.AuthOutcome
 import app.draupnir.security.LockAvailability
@@ -44,13 +55,17 @@ import app.draupnir.ui.design.AlertAction
 import app.draupnir.ui.design.AppAlert
 import app.draupnir.ui.design.AppScreen
 import app.draupnir.ui.design.AppSwitch
+import app.draupnir.ui.design.AppTextField
 import app.draupnir.ui.design.CurrencyPickerSheet
+import app.draupnir.ui.design.FieldRow
+import app.draupnir.ui.design.FormSheet
 import app.draupnir.ui.design.IconRowInset
 import app.draupnir.ui.design.IconTile
 import app.draupnir.ui.design.ListRow
 import app.draupnir.ui.design.OptionSheet
 import app.draupnir.ui.design.Section
 import app.draupnir.ui.theme.AppTheme
+import app.draupnir.ui.theme.tabular
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -72,6 +87,8 @@ class SettingsViewModel(
     }
 
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { settings.setTheme(mode) }
+
+    fun setBudgetWarning(percent: Int) = viewModelScope.launch { settings.setBudgetWarning(percent) }
 
     /** Only call after a successful check: turning the lock on or off both need one. */
     fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
@@ -112,6 +129,7 @@ fun SettingsScreen(
     var pickCurrency by remember { mutableStateOf(false) }
     var pendingCurrency by remember { mutableStateOf<String?>(null) }
     var pickTheme by remember { mutableStateOf(false) }
+    var editBudgetWarning by remember { mutableStateOf(false) }
     var wipeStep by remember { mutableStateOf(0) }
     var pickLockTimeout by remember { mutableStateOf(false) }
     var pickPrivacy by remember { mutableStateOf(false) }
@@ -160,6 +178,13 @@ fun SettingsScreen(
                 )
                 ListRow("Categories", leading = { IconTile(Icons.Rounded.Category, TileOrange) }, chevron = true, onClick = onOpenCategories)
                 ListRow("Repeating", leading = { IconTile(Icons.Rounded.Autorenew, TilePink) }, chevron = true, onClick = onOpenRepeating)
+                ListRow(
+                    "Budget Warning",
+                    value = "${s.budgetWarning}%",
+                    leading = { IconTile(Icons.Rounded.Savings, TileTeal) },
+                    chevron = true,
+                    onClick = { editBudgetWarning = true },
+                )
             }
         }
 
@@ -267,6 +292,17 @@ fun SettingsScreen(
         )
     }
 
+    if (editBudgetWarning) {
+        BudgetWarningSheet(
+            initial = s.budgetWarning,
+            onDismiss = { editBudgetWarning = false },
+            onSave = {
+                vm.setBudgetWarning(it)
+                editBudgetWarning = false
+            },
+        )
+    }
+
     if (pickPrivacy) {
         OptionSheet(
             title = "Hide Amounts",
@@ -344,4 +380,40 @@ private fun pow10(n: Int): Long {
     var r = 1L
     repeat(n) { r *= 10 }
     return r
+}
+
+/** The percentage is typed, not picked, so any whole number works. */
+@Composable
+private fun BudgetWarningSheet(initial: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var text by remember { mutableStateOf(initial.toString()) }
+    val percent = BudgetLevel.parseWarning(text)
+
+    FormSheet(
+        title = "Budget Warning",
+        onCancel = onDismiss,
+        confirmLabel = "Save",
+        confirmEnabled = percent != null,
+        onConfirm = { percent?.let(onSave) },
+    ) {
+        Section(
+            footer = "Budget bars turn amber when you have spent this much of the limit, and red at 100%. " +
+                "Enter a number from 1 to 100. With 100 there is no amber, only red.",
+        ) {
+            FieldRow(label = "Warn at") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppTextField(
+                        text,
+                        { new -> text = new.filter { it in '0'..'9' }.take(3) },
+                        "${BudgetLevel.DEFAULT_WARNING}",
+                        textAlign = TextAlign.End,
+                        textStyle = AppTheme.type.body.tabular(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = text.isNotEmpty() && percent == null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("%", style = AppTheme.type.body, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = 4.dp))
+                }
+            }
+        }
+    }
 }

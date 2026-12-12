@@ -35,7 +35,7 @@ class BackupTest {
     private val sample = BackupFile(
         createdAt = 1_765_000_000_000,
         appVersion = "0.1.0",
-        settings = BackupSettings("EUR", "DARK"),
+        settings = BackupSettings("EUR", "DARK", budgetWarning = 70),
         accounts = listOf(
             BackupAccount(1, "Main", AccountType.CHECKING, "EUR", 125_050),
             BackupAccount(2, "Savings", AccountType.SAVINGS, "EUR", 0),
@@ -109,8 +109,8 @@ class BackupTest {
         assertEquals(sample, snapshot.toBackup(sample.settings, sample.appVersion, sample.createdAt))
     }
 
-    @Test fun `backups from before subscriptions still load`() {
-        // Exactly what an older version wrote: no subscription fields anywhere.
+    @Test fun `backups from older versions still load`() {
+        // Exactly what an older version wrote: no subscription or budget warning fields anywhere.
         val json = """{"contentVersion":1,"createdAt":1,"appVersion":"1.0.0","settings":{"currencyCode":"EUR"},
             "accounts":[{"id":1,"name":"Main","type":"CHECKING","currencyCode":"EUR","openingBalance":0}],
             "categories":[{"id":7,"name":"Beverages","kind":"EXPENSE","emoji":"🥤","color":1},
@@ -119,7 +119,9 @@ class BackupTest {
             "transactions":[{"id":3,"type":"EXPENSE","amount":999,"epochDay":20000,"accountId":1,"categoryId":9,"name":"Music+"}],
             "budgets":[]}"""
         val gzipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
-        val snapshot = BackupCodec.decode(gzipped).toSnapshot()
+        val file = BackupCodec.decode(gzipped)
+        assertEquals(85, file.settings.budgetWarning)
+        val snapshot = file.toSnapshot()
         assertEquals(listOf(false, true, true), snapshot.categories.map { it.subscription })
         assertEquals(null, snapshot.transactions.single().subscriptionId)
         assertEquals(0, snapshot.subscriptions.size)

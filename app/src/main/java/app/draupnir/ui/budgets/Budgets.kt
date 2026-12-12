@@ -31,8 +31,10 @@ import app.draupnir.data.BudgetProgress
 import app.draupnir.data.LedgerRepository
 import app.draupnir.data.db.CategoryEntity
 import app.draupnir.data.prefs.SettingsRepository
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.CategoryKind
 import app.draupnir.domain.Money
+import app.draupnir.ui.components.BudgetBar
 import app.draupnir.ui.components.EmojiBadge
 import app.draupnir.ui.components.MonthSwitcher
 import app.draupnir.ui.design.ActionRow
@@ -44,7 +46,6 @@ import app.draupnir.ui.design.FormSheet
 import app.draupnir.ui.design.GlassIconButton
 import app.draupnir.ui.design.OptionSheet
 import app.draupnir.ui.design.PickerRow
-import app.draupnir.ui.design.ProgressBar
 import app.draupnir.ui.design.Section
 import app.draupnir.ui.theme.AppShapes
 import app.draupnir.ui.theme.AppTheme
@@ -66,6 +67,7 @@ data class BudgetsState(
     val month: YearMonth = YearMonth.now(),
     val budgets: List<BudgetProgress> = emptyList(),
     val expenseCategories: List<CategoryEntity> = emptyList(),
+    val budgetWarning: Int = BudgetLevel.DEFAULT_WARNING,
 ) {
     val totalLimit: Long get() = budgets.sumOf { it.limit }
     val totalSpent: Long get() = budgets.sumOf { it.spent }
@@ -76,11 +78,11 @@ class BudgetsViewModel(private val repo: LedgerRepository, settings: SettingsRep
     private val month = MutableStateFlow(YearMonth.now())
 
     val state: StateFlow<BudgetsState> = combine(
-        settings.currency,
+        settings.settings,
         month,
         month.flatMapLatest { repo.budgetProgress(it) },
         repo.categories(CategoryKind.EXPENSE),
-    ) { c, m, b, cats -> BudgetsState(c, m, b, cats) }
+    ) { s, m, b, cats -> BudgetsState(s.currencyCode, m, b, cats, s.budgetWarning) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BudgetsState())
 
     fun setMonth(m: YearMonth) { month.value = m }
@@ -103,7 +105,6 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
         item { MonthSwitcher(state.month, vm::setMonth) }
         if (state.budgets.isNotEmpty()) {
             item {
-                val f = if (state.totalLimit > 0) state.totalSpent.toFloat() / state.totalLimit else 0f
                 Column(
                     Modifier.fillMaxWidth().clip(AppShapes.card).background(c.surface).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -115,7 +116,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                         color = c.label,
                         modifier = Modifier.sensitive(radius = 12.dp),
                     )
-                    ProgressBar(f, c.accent, height = 8.dp)
+                    BudgetBar(state.totalSpent, state.totalLimit, state.budgetWarning, height = 8.dp)
                     if (state.month == YearMonth.now() && state.totalLimit > state.totalSpent) {
                         val daysLeft = (state.month.atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth + 1).coerceAtLeast(1)
                         Text(
@@ -162,7 +163,7 @@ fun BudgetsScreen(vm: BudgetsViewModel = koinViewModel()) {
                                 modifier = Modifier.sensitive(),
                             )
                         }
-                        ProgressBar(b.fraction, c.accent)
+                        BudgetBar(b.spent, b.limit, state.budgetWarning)
                     }
                 }
             }

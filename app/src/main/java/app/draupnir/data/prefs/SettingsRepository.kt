@@ -3,10 +3,12 @@ package app.draupnir.data.prefs
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.draupnir.backup.AutoBackupFrequency
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.security.LockTimeout
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -24,6 +26,8 @@ data class AppSettings(
     val onboardingDone: Boolean,
     val currencyCode: String,
     val themeMode: ThemeMode,
+    /** Percentage of a budget at which its bar turns amber. */
+    val budgetWarning: Int = BudgetLevel.DEFAULT_WARNING,
     /** Device-specific like automatic backups: not part of backup files. */
     val appLockEnabled: Boolean = false,
     val lockTimeout: LockTimeout = LockTimeout.IMMEDIATELY,
@@ -55,6 +59,7 @@ class SettingsRepository(private val context: Context) {
         val onboardingDone = booleanPreferencesKey("onboarding_done")
         val currency = stringPreferencesKey("currency")
         val theme = stringPreferencesKey("theme")
+        val budgetWarning = intPreferencesKey("budget_warning")
         val autoFrequency = stringPreferencesKey("auto_backup_frequency")
         val autoFolder = stringPreferencesKey("auto_backup_folder")
         val autoPassword = stringPreferencesKey("auto_backup_password")
@@ -111,6 +116,7 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = p[Keys.onboardingDone] ?: false,
             currencyCode = p[Keys.currency] ?: "EUR",
             themeMode = p[Keys.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
+            budgetWarning = p[Keys.budgetWarning] ?: BudgetLevel.DEFAULT_WARNING,
             appLockEnabled = p[Keys.appLock] ?: false,
             lockTimeout = p[Keys.lockTimeout]?.let { runCatching { LockTimeout.valueOf(it) }.getOrNull() }
                 ?: LockTimeout.IMMEDIATELY,
@@ -136,6 +142,10 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.theme] = mode.name }
     }
 
+    suspend fun setBudgetWarning(percent: Int) {
+        context.dataStore.edit { it[Keys.budgetWarning] = percent.coerceIn(BudgetLevel.WARNING_RANGE) }
+    }
+
     suspend fun setAppLockEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.appLock] = enabled }
     }
@@ -149,10 +159,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     /** Applies the settings from a restored backup and marks setup as done. */
-    suspend fun applyRestored(currencyCode: String, themeMode: String) {
+    suspend fun applyRestored(currencyCode: String, themeMode: String, budgetWarning: Int) {
         context.dataStore.edit {
             it[Keys.currency] = currencyCode
             it[Keys.theme] = runCatching { ThemeMode.valueOf(themeMode) }.getOrDefault(ThemeMode.SYSTEM).name
+            it[Keys.budgetWarning] = budgetWarning.coerceIn(BudgetLevel.WARNING_RANGE)
             it[Keys.onboardingDone] = true
         }
     }

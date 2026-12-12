@@ -8,6 +8,7 @@ import app.draupnir.data.db.CategoryEntity
 import app.draupnir.data.db.SubscriptionEntity
 import app.draupnir.data.db.TransactionEntity
 import app.draupnir.domain.AccountType
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.CategoryKind
 import app.draupnir.domain.SubscriptionInterval
 import app.draupnir.domain.TransactionType
@@ -41,7 +42,11 @@ data class BackupFile(
 }
 
 @Serializable
-data class BackupSettings(val currencyCode: String, val themeMode: String = "SYSTEM")
+data class BackupSettings(
+    val currencyCode: String,
+    val themeMode: String = "SYSTEM",
+    val budgetWarning: Int = BudgetLevel.DEFAULT_WARNING,
+)
 
 @Serializable
 data class BackupAccount(

@@ -89,7 +89,7 @@ class BackupManager(
     /** Replaces every account, category, transaction, budget and the settings with [file]. */
     suspend fun restore(file: BackupFile) {
         repo.replaceAll(file.toSnapshot())
-        settings.applyRestored(file.settings.currencyCode, file.settings.themeMode)
+        settings.applyRestored(file.settings.currencyCode, file.settings.themeMode, file.settings.budgetWarning)
     }
 
     private suspend fun createEncryptedBackup(password: String): ByteArray {
@@ -97,7 +97,7 @@ class BackupManager(
         val snapshot = repo.snapshot()
         val s = settings.settings.first()
         val file = snapshot.toBackup(
-            settings = BackupSettings(currencyCode = s.currencyCode, themeMode = s.themeMode.name),
+            settings = BackupSettings(currencyCode = s.currencyCode, themeMode = s.themeMode.name, budgetWarning = s.budgetWarning),
             appVersion = BuildConfig.VERSION_NAME,
             now = System.currentTimeMillis(),
         )

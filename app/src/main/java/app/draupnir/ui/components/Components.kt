@@ -40,14 +40,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.draupnir.data.db.TransactionDetails
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.Money
 import app.draupnir.domain.Period
 import app.draupnir.domain.PeriodKind
 import app.draupnir.domain.TransactionType
 import app.draupnir.domain.label
+import app.draupnir.ui.design.ProgressBar
 import app.draupnir.ui.design.SegmentedControl
 import app.draupnir.ui.design.pressable
 import app.draupnir.ui.theme.AppShapes
@@ -163,6 +166,17 @@ fun signedAmountText(amount: Long, type: TransactionType, currency: String): Str
     TransactionType.INCOME -> Money.formatSigned(amount, currency)
     TransactionType.EXPENSE -> Money.formatSigned(-amount, currency)
     TransactionType.TRANSFER -> Money.format(amount, currency)
+}
+
+/** A budget's bar: blue, amber from the warning percentage in Settings, red once the limit is spent. */
+@Composable
+fun BudgetBar(spent: Long, limit: Long, warningPercent: Int, height: Dp = 6.dp) {
+    val color = when (BudgetLevel.of(spent, limit, warningPercent)) {
+        BudgetLevel.FINE -> AppTheme.colors.accent
+        BudgetLevel.NEAR -> AppTheme.colors.warning
+        BudgetLevel.FULL -> AppTheme.colors.expense
+    }
+    ProgressBar(if (limit > 0) spent.toFloat() / limit else 0f, color, height = height)
 }
 
 /** One transaction as a row inside a Section. */

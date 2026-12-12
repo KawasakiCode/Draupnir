@@ -35,6 +35,8 @@ data class AppColors(
     val onAccent: Color,
     val income: Color,
     val expense: Color,
+    /** A budget close to its limit. */
+    val warning: Color,
     /** Switches that are on. */
     val toggle: Color,
     /** Behind grouped content: the page itself. */
@@ -71,6 +73,7 @@ private val Light = AppColors(
     onAccent = Color.White,
     income = Color(0xFF248A3D),
     expense = Color(0xFFFF3B30),
+    warning = Color(0xFFFFB300),
     toggle = Color(0xFF34C759),
     background = Color(0xFFF2F2F7),
     surface = Color.White,
@@ -95,6 +98,7 @@ private val Dark = AppColors(
     onAccent = Color.White,
     income = Color(0xFF30D158),
     expense = Color(0xFFFF453A),
+    warning = Color(0xFFFFBF2E),
     toggle = Color(0xFF30D158),
     background = Color.Black,
     surface = Color(0xFF1C1C1E),

@@ -13,7 +13,7 @@ SEE THE BIG PICTURE
 • Net worth across all your accounts
 • Reports by month, year or all time, by category or by name
 • Income and spending trends over the last months
-• Monthly budgets per category, with a "safe to spend per day" figure
+• Monthly budgets per category, with a warning at the percentage you choose and a "safe to spend per day" figure
 
 SAFE AND PRIVATE
 • Lock the app with your fingerprint, face or phone PIN

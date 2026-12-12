@@ -37,9 +37,11 @@ import app.draupnir.data.PeriodTotals
 import app.draupnir.data.db.AccountWithBalance
 import app.draupnir.data.db.TransactionDetails
 import app.draupnir.data.prefs.SettingsRepository
+import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.Money
 import app.draupnir.domain.dayRange
 import app.draupnir.domain.label
+import app.draupnir.ui.components.BudgetBar
 import app.draupnir.ui.components.EmojiBadge
 import app.draupnir.ui.components.StatRow
 import app.draupnir.ui.components.TransactionRow
@@ -47,7 +49,6 @@ import app.draupnir.ui.design.AppScreen
 import app.draupnir.ui.design.EmptyMessage
 import app.draupnir.ui.design.IconRowInset
 import app.draupnir.ui.design.NumericText
-import app.draupnir.ui.design.ProgressBar
 import app.draupnir.ui.design.Section
 import app.draupnir.ui.design.SectionTitle
 import app.draupnir.ui.design.Stat
@@ -65,6 +66,7 @@ import java.time.YearMonth
 
 data class HomeState(
     val currency: String = "EUR",
+    val budgetWarning: Int = BudgetLevel.DEFAULT_WARNING,
     val accounts: List<AccountWithBalance> = emptyList(),
     val month: YearMonth = YearMonth.now(),
     val totals: PeriodTotals = PeriodTotals(),
@@ -78,14 +80,15 @@ class HomeViewModel(repo: LedgerRepository, settings: SettingsRepository) : View
     private val month = YearMonth.now()
 
     val state: StateFlow<HomeState> = combine(
-        settings.currency,
+        settings.settings,
         repo.accountsWithBalance(),
         repo.totals(month.dayRange()),
         repo.budgetProgress(month),
         repo.recentTransactions(5),
-    ) { currency, accounts, totals, budgets, recent ->
+    ) { s, accounts, totals, budgets, recent ->
         HomeState(
-            currency = currency,
+            currency = s.currencyCode,
+            budgetWarning = s.budgetWarning,
             accounts = accounts,
             month = month,
             totals = totals,
@@ -149,7 +152,7 @@ fun HomeScreen(
                     if (state.budgets.isEmpty()) {
                         EmptyMessage("No budgets yet. Set monthly limits in the Budgets tab.")
                     } else {
-                        state.budgets.forEach { BudgetMiniRow(it, currency) }
+                        state.budgets.forEach { BudgetMiniRow(it, currency, state.budgetWarning) }
                     }
                 }
             }
@@ -204,7 +207,7 @@ private fun NetWorthCard(state: HomeState, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
+private fun BudgetMiniRow(b: BudgetProgress, currency: String, warningPercent: Int) {
     val c = AppTheme.colors
     val daysLeft = YearMonth.now().atEndOfMonth().dayOfMonth - LocalDate.now().dayOfMonth
     Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,7 +221,7 @@ private fun BudgetMiniRow(b: BudgetProgress, currency: String) {
                 modifier = Modifier.sensitive(),
             )
         }
-        ProgressBar(b.fraction, c.accent)
+        BudgetBar(b.spent, b.limit, warningPercent)
         Text(
             if (b.remaining < 0) "Over by ${Money.format(-b.remaining, currency)}"
             else "${Money.format(b.remaining, currency)} left · $daysLeft days to go",
