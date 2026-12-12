@@ -192,7 +192,6 @@ fun SettingsScreen(
             Section(
                 header = "Data & security",
                 separatorInset = IconRowInset,
-                footer = "App lock uses your phone's own fingerprint, face or screen lock. The app never sees them.",
             ) {
                 ListRow("Backup & Restore", leading = { IconTile(Icons.Rounded.CloudUpload, TileTeal) }, chevron = true, onClick = onOpenBackup)
                 ListRow(
@@ -235,7 +234,6 @@ fun SettingsScreen(
             Section(
                 header = "About",
                 separatorInset = IconRowInset,
-                footer = "Free and open source software, licensed under GPLv3. Text set in Inter, under the SIL Open Font License.",
             ) {
                 ListRow(
                     "Offline by design",

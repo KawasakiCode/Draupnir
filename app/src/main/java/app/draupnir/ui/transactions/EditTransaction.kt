@@ -414,7 +414,7 @@ fun EditTransactionScreen(
                     AppTextField(
                         value = vm.payee,
                         onValueChange = vm::updatePayee,
-                        placeholder = if (vm.type == TransactionType.INCOME) "Name, e.g. Salary" else "Name, e.g. Monster, Rent",
+                        placeholder = "Name",
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth(),
                     )
