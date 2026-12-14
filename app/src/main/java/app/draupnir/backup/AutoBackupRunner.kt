@@ -87,16 +87,20 @@ class AutoBackupRunner(
         const val KEEP = 5
         const val PREFIX = "draupnir-autobackup-"
 
-        /** The name before the app was called Draupnir. Still counted, so those files age out too. */
+        /** Backup files end in this. Any file can be restored, whatever its name. */
+        const val EXTENSION = ".draupnir"
+
+        // Names from before the app was called Draupnir. Still counted, so those files age out too.
         private const val OLD_PREFIX = "finance-autobackup-"
-        const val EXTENSION = ".ftbackup"
+        private const val OLD_EXTENSION = ".ftbackup"
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
 
         /** Of the automatic backups among [names], those beyond the newest [KEEP]. Other files are never listed. */
         fun toDelete(names: List<String>): List<String> =
             names.mapNotNull { name ->
                 val prefix = listOf(PREFIX, OLD_PREFIX).firstOrNull { name.startsWith(it) }
-                if (prefix == null || !name.endsWith(EXTENSION)) null else name to name.removePrefix(prefix)
+                val extension = listOf(EXTENSION, OLD_EXTENSION).firstOrNull { name.endsWith(it) }
+                if (prefix == null || extension == null) null else name to name.removePrefix(prefix).removeSuffix(extension)
             }
                 .sortedByDescending { (_, stamp) -> stamp } // the timestamp sorts chronologically
                 .drop(KEEP)

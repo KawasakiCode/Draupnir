@@ -75,7 +75,7 @@ once under `ui/theme` and `ui/design`, and screens only combine those pieces:
 
 ## Backup file format
 
-Backups (`.ftbackup`) are encrypted with a password that is never stored in the file:
+Backups (`.draupnir`; older ones `.ftbackup`) are encrypted with a password that is never stored in the file:
 
 ```
 "FTBK" | format version (1 byte) | PBKDF2 iterations (4 bytes, big-endian)
