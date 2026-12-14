@@ -61,7 +61,7 @@ class AutoBackupRunner(
         if (folder == null || !folder.exists() || !folder.canWrite()) {
             return Outcome.Failed("The backup folder is missing or no longer accessible. Choose it again.")
         }
-        val name = PREFIX + LocalDateTime.now().format(STAMP) + ".ftbackup"
+        val name = PREFIX + LocalDateTime.now().format(STAMP) + EXTENSION
         val file = folder.createFile("application/octet-stream", name)
             ?: return Outcome.Failed("Couldn't create a file in the backup folder.")
         return try {
@@ -78,17 +78,29 @@ class AutoBackupRunner(
 
     /** Keeps the newest [KEEP] automatic backups; manual backups are never touched. */
     private fun prune(folder: DocumentFile) {
-        folder.listFiles()
-            .filter { it.isFile && it.name?.startsWith(PREFIX) == true && it.name?.endsWith(".ftbackup") == true }
-            .sortedByDescending { it.name } // the timestamp in the name sorts chronologically
-            .drop(KEEP)
-            .forEach { it.delete() }
+        val files = folder.listFiles().filter { it.isFile }
+        val old = toDelete(files.mapNotNull { it.name }).toSet()
+        files.filter { it.name in old }.forEach { it.delete() }
     }
 
     companion object {
         const val KEEP = 5
-        const val PREFIX = "finance-autobackup-"
+        const val PREFIX = "draupnir-autobackup-"
+
+        /** The name before the app was called Draupnir. Still counted, so those files age out too. */
+        private const val OLD_PREFIX = "finance-autobackup-"
+        const val EXTENSION = ".ftbackup"
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss")
+
+        /** Of the automatic backups among [names], those beyond the newest [KEEP]. Other files are never listed. */
+        fun toDelete(names: List<String>): List<String> =
+            names.mapNotNull { name ->
+                val prefix = listOf(PREFIX, OLD_PREFIX).firstOrNull { name.startsWith(it) }
+                if (prefix == null || !name.endsWith(EXTENSION)) null else name to name.removePrefix(prefix)
+            }
+                .sortedByDescending { (_, stamp) -> stamp } // the timestamp sorts chronologically
+                .drop(KEEP)
+                .map { (name, _) -> name }
     }
 }
 

@@ -25,7 +25,7 @@ class BackupManager(
     /** Refuse to load files far bigger than any real backup could be. */
     private val maxFileBytes = 256L * 1024 * 1024
 
-    fun suggestedFileName(date: LocalDate = LocalDate.now()) = "finance-backup-$date.ftbackup"
+    fun suggestedFileName(date: LocalDate = LocalDate.now()) = "draupnir-backup-$date.ftbackup"
 
     /** Encrypts all current data and writes it to [out]. Returns the number of bytes written. */
     suspend fun writeBackup(out: OutputStream, password: String): Int {
