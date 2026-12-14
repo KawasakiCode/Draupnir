@@ -17,6 +17,8 @@ import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Savings
@@ -45,11 +47,18 @@ import app.draupnir.data.prefs.SettingsRepository
 import app.draupnir.data.prefs.ThemeMode
 import app.draupnir.domain.BudgetLevel
 import app.draupnir.domain.Money
-import app.draupnir.security.AuthOutcome
-import app.draupnir.security.LockAvailability
+import app.draupnir.security.AppLock
+import app.draupnir.security.FingerprintOutcome
+import app.draupnir.security.FingerprintStatus
 import app.draupnir.security.LockTimeout
-import app.draupnir.security.lockAvailability
-import app.draupnir.security.rememberAuthenticator
+import app.draupnir.security.PasscodeKind
+import app.draupnir.security.PasscodeLock
+import app.draupnir.security.fingerprintStatus
+import app.draupnir.security.rememberFingerprintPrompt
+import app.draupnir.data.AppReset
+import app.draupnir.ui.lock.CheckPasscodeSheet
+import app.draupnir.ui.lock.NewPasscodeSheet
+import javax.crypto.Cipher
 import app.draupnir.ui.design.ActionStyle
 import app.draupnir.ui.design.AlertAction
 import app.draupnir.ui.design.AppAlert
@@ -75,6 +84,9 @@ import org.koin.compose.viewmodel.koinViewModel
 class SettingsViewModel(
     private val repo: LedgerRepository,
     private val settings: SettingsRepository,
+    private val passcodeLock: PasscodeLock,
+    private val appLock: AppLock,
+    private val appReset: AppReset,
 ) : ViewModel() {
     val state: StateFlow<AppSettings?> = settings.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -90,16 +102,29 @@ class SettingsViewModel(
 
     fun setBudgetWarning(percent: Int) = viewModelScope.launch { settings.setBudgetWarning(percent) }
 
-    /** Only call after a successful check: turning the lock on or off both need one. */
-    fun setAppLockEnabled(enabled: Boolean) = viewModelScope.launch { settings.setAppLockEnabled(enabled) }
+    /** Turns app lock on, or changes the passcode. */
+    fun setPasscode(kind: PasscodeKind, secret: String, onDone: () -> Unit) = viewModelScope.launch {
+        passcodeLock.set(kind, secret)
+        // Whoever just chose the passcode is the owner: the app stays open.
+        appLock.unlock()
+        onDone()
+    }
+
+    /** Only call after the current passcode was entered. */
+    fun turnOffAppLock() = viewModelScope.launch { passcodeLock.remove() }
+
+    fun prepareFingerprint(onReady: (Cipher?) -> Unit) = viewModelScope.launch { onReady(passcodeLock.prepareFingerprint()) }
+
+    fun turnOnFingerprint() = viewModelScope.launch { passcodeLock.turnOnFingerprint() }
+
+    fun turnOffFingerprint() = viewModelScope.launch { passcodeLock.turnOffFingerprint() }
 
     fun setLockTimeout(timeout: LockTimeout) = viewModelScope.launch { settings.setLockTimeout(timeout) }
 
     fun setAmountPrivacy(privacy: AmountPrivacy) = viewModelScope.launch { settings.setAmountPrivacy(privacy) }
 
     fun wipeAll(onDone: () -> Unit) = viewModelScope.launch {
-        repo.wipeAll()
-        settings.reset()
+        appReset.eraseEverything()
         onDone()
     }
 }
@@ -133,30 +158,35 @@ fun SettingsScreen(
     var wipeStep by remember { mutableStateOf(0) }
     var pickLockTimeout by remember { mutableStateOf(false) }
     var pickPrivacy by remember { mutableStateOf(false) }
-    var needScreenLock by remember { mutableStateOf(false) }
+    var lockSheet by remember { mutableStateOf<LockSheet?>(null) }
+    var offerFingerprint by remember { mutableStateOf(false) }
+    var needFingerprint by remember { mutableStateOf(false) }
     var lockError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val c = AppTheme.colors
 
-    // Turning the lock off needs the same check as unlocking, so someone handed the phone
-    // with the app open cannot simply switch it off for later.
-    val authenticate = rememberAuthenticator { outcome ->
+    val fingerprintPrompt = rememberFingerprintPrompt { outcome ->
         when (outcome) {
-            AuthOutcome.Success -> vm.setAppLockEnabled(!s.appLockEnabled)
-            AuthOutcome.Cancelled -> Unit
-            is AuthOutcome.Failed -> lockError = outcome.message
-        }
-    }
-    val toggleLock = {
-        when {
-            s.appLockEnabled -> authenticate("Turn off app lock")
-            else -> when (lockAvailability(context)) {
-                LockAvailability.READY -> authenticate("Turn on app lock")
-                LockAvailability.NO_SCREEN_LOCK -> needScreenLock = true
-                LockAvailability.UNAVAILABLE -> lockError = "Android could not check your fingerprint or screen lock."
+            FingerprintOutcome.Success -> vm.turnOnFingerprint()
+            FingerprintOutcome.Cancelled -> vm.turnOffFingerprint()
+            is FingerprintOutcome.Failed -> {
+                vm.turnOffFingerprint()
+                lockError = outcome.message
             }
         }
     }
+    // Asks for a fingerprint once before turning it on, so it is known to work.
+    val toggleFingerprint = {
+        when {
+            s.fingerprintUnlock -> vm.turnOffFingerprint()
+            fingerprintStatus(context) == FingerprintStatus.NOT_SET_UP -> needFingerprint = true
+            else -> vm.prepareFingerprint { cipher ->
+                if (cipher == null) lockError = "Android could not set up fingerprint unlock on this phone."
+                else fingerprintPrompt("Turn on fingerprint unlock", "Cancel", cipher)
+            }
+        }
+    }
+    val passcodeNoun = if (s.passcodeKind == PasscodeKind.PASSWORD) "Password" else "PIN"
 
     AppScreen(title = "Settings", largeTitle = true) {
         item {
@@ -203,11 +233,26 @@ fun SettingsScreen(
                 )
                 ListRow(
                     "App Lock",
-                    leading = { IconTile(Icons.Rounded.Fingerprint, TileRed) },
-                    // The switch only reflects the state: changing it always goes through the prompt.
-                    trailing = { AppSwitch(s.appLockEnabled, { toggleLock() }) },
+                    leading = { IconTile(Icons.Rounded.Lock, TileRed) },
+                    // The switch only shows the state: turning it on sets a passcode, turning it off asks for it.
+                    trailing = {
+                        AppSwitch(s.appLockEnabled, { lockSheet = if (s.appLockEnabled) LockSheet.CHECK_TO_TURN_OFF else LockSheet.CREATE })
+                    },
                 )
                 if (s.appLockEnabled) {
+                    ListRow(
+                        "Change $passcodeNoun",
+                        leading = { IconTile(Icons.Rounded.Password, TileGrey) },
+                        chevron = true,
+                        onClick = { lockSheet = LockSheet.CHECK_TO_CHANGE },
+                    )
+                    if (fingerprintStatus(context) != FingerprintStatus.UNAVAILABLE) {
+                        ListRow(
+                            "Unlock with Fingerprint",
+                            leading = { IconTile(Icons.Rounded.Fingerprint, TilePink) },
+                            trailing = { AppSwitch(s.fingerprintUnlock, { toggleFingerprint() }) },
+                        )
+                    }
                     ListRow(
                         "Lock After Leaving",
                         value = s.lockTimeout.label,
@@ -333,15 +378,57 @@ fun SettingsScreen(
         )
     }
 
-    if (needScreenLock) {
+    when (lockSheet) {
+        LockSheet.CREATE, LockSheet.CHANGE -> NewPasscodeSheet(
+            title = if (lockSheet == LockSheet.CREATE) "Turn On App Lock" else "Change $passcodeNoun",
+            onDismiss = { lockSheet = null },
+            onDone = { kind, secret ->
+                val creating = lockSheet == LockSheet.CREATE
+                vm.setPasscode(kind, secret) {
+                    lockSheet = null
+                    if (creating && fingerprintStatus(context) == FingerprintStatus.READY) offerFingerprint = true
+                }
+            },
+        )
+        LockSheet.CHECK_TO_TURN_OFF, LockSheet.CHECK_TO_CHANGE -> CheckPasscodeSheet(
+            title = if (lockSheet == LockSheet.CHECK_TO_TURN_OFF) "Turn Off App Lock" else "Change $passcodeNoun",
+            kind = s.passcodeKind ?: PasscodeKind.PIN,
+            length = s.passcodeLength,
+            onDismiss = { lockSheet = null },
+            onCorrect = {
+                if (lockSheet == LockSheet.CHECK_TO_TURN_OFF) {
+                    vm.turnOffAppLock()
+                    lockSheet = null
+                } else {
+                    lockSheet = LockSheet.CHANGE
+                }
+            },
+        )
+        null -> Unit
+    }
+
+    if (offerFingerprint) {
         AppAlert(
-            title = "Set a screen lock first",
-            message = "App lock uses your phone's own fingerprint, face or screen lock. This phone has no PIN, " +
-                "pattern or password set, so there is nothing to check against.",
+            title = "Unlock with fingerprint?",
+            message = "Use a fingerprint set up on this phone instead of typing your ${passcodeNoun.lowercase().replace("pin", "PIN")} each time.",
             actions = listOf(
-                AlertAction("Cancel", ActionStyle.Cancel) { needScreenLock = false },
+                AlertAction("Not Now", ActionStyle.Cancel) { offerFingerprint = false },
+                AlertAction("Use Fingerprint", ActionStyle.Primary) {
+                    offerFingerprint = false
+                    toggleFingerprint()
+                },
+            ),
+        )
+    }
+
+    if (needFingerprint) {
+        AppAlert(
+            title = "Set up a fingerprint first",
+            message = "This phone has no fingerprint set up. Add one in the phone's settings, then turn this on again.",
+            actions = listOf(
+                AlertAction("Cancel", ActionStyle.Cancel) { needFingerprint = false },
                 AlertAction("Open Settings", ActionStyle.Primary) {
-                    needScreenLock = false
+                    needFingerprint = false
                     try {
                         context.startActivity(Intent(AndroidSettings.ACTION_SECURITY_SETTINGS))
                     } catch (_: ActivityNotFoundException) {
@@ -415,3 +502,5 @@ private fun BudgetWarningSheet(initial: Int, onDismiss: () -> Unit, onSave: (Int
         }
     }
 }
+
+private enum class LockSheet { CREATE, CHECK_TO_TURN_OFF, CHECK_TO_CHANGE, CHANGE }

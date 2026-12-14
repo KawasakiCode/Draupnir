@@ -2,7 +2,6 @@ package app.draupnir
 
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.draupnir.data.LedgerRepository
@@ -20,6 +20,7 @@ import app.draupnir.data.prefs.SettingsRepository
 import app.draupnir.data.prefs.ThemeMode
 import app.draupnir.security.AppLock
 import app.draupnir.security.LockTimeout
+import app.draupnir.ui.design.OverlayHost
 import app.draupnir.ui.lock.LockScreen
 import app.draupnir.ui.navigation.FinanceAppRoot
 import app.draupnir.ui.theme.FinanceTheme
@@ -65,7 +66,7 @@ class MainActivity : ComponentActivity() {
                         s == null -> Unit
                         // The app is left out of composition entirely, open dialogs included,
                         // so nothing of it can be drawn over or read behind the lock screen.
-                        s.appLockEnabled && locked -> LockScreen(onNoScreenLock = ::turnOffLockWithoutScreenLock)
+                        s.appLockEnabled && locked -> OverlayHost(bottomInset = 0.dp) { LockScreen(s) }
                         else -> appState.SaveableStateProvider("app") { FinanceAppRoot(onboardingDone = s.onboardingDone, amountPrivacy = s.amountPrivacy) }
                     }
                 }
@@ -84,17 +85,5 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Rotation stops and restarts the activity without the user leaving the app.
         if (!isChangingConfigurations) appLock.onLeave()
-    }
-
-    private fun turnOffLockWithoutScreenLock() {
-        lifecycleScope.launch {
-            settingsRepository.setAppLockEnabled(false)
-            appLock.unlock()
-            Toast.makeText(
-                this@MainActivity,
-                "App lock was turned off because this phone no longer has a screen lock",
-                Toast.LENGTH_LONG,
-            ).show()
-        }
     }
 }

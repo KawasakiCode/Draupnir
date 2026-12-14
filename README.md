@@ -33,23 +33,27 @@ A private, offline personal finance tracker for Android.
     first-launch screen); import previews the backup and warns before replacing everything
   - automatic backups to a chosen folder daily, weekly, monthly, every 3 months or yearly,
     keeping the newest 5
-- App lock with the phone's own fingerprint, face or screen lock: locks immediately or after
-  30 seconds, 1 minute or 5 minutes in the background, and hides the app's preview in recent
-  apps (Android 13+)
+- App lock with its own PIN (4 to 8 digits) or password, and optional fingerprint unlock: locks
+  immediately or after 30 seconds, 1 minute or 5 minutes in the background, and hides the
+  app's preview in recent apps (Android 13+)
 
 Planned next: CSV export.
 
 ## App lock
 
-The app never sees a fingerprint, face or PIN. It asks Android's system prompt
-(`androidx.biometric`, allowing `BIOMETRIC_WEAK` with the device PIN, pattern or password as
-fallback), Android checks the input in secure hardware against what was enrolled in the phone's
-settings, and the app only learns whether it matched. There is no separate app PIN to forget.
+The app has its own passcode, separate from the phone's screen lock: a PIN of 4 to 8 digits
+or a password. Only a salted PBKDF2-SHA256 hash is stored (`security/Passcode.kt`). After five
+wrong guesses the app makes you wait 1, 5, 15 and then 60 minutes, counted across restarts.
+A forgotten passcode cannot be recovered; "Forgot PIN?" offers to erase everything, after
+which a backup can be restored.
+
+Fingerprint unlock is optional. It uses `BIOMETRIC_STRONG` with a key in the Android Keystore
+that only a matching fingerprint unlocks, and that Android destroys when a fingerprint is
+added to or removed from the phone. Someone who knows the phone's PIN and adds their own
+finger therefore still needs the app's passcode. The app never sees a fingerprint.
 
 The lock is a gate in the user interface, not encryption: it stops someone who picks up an
-unlocked phone, but the database itself is not encrypted. If the phone's screen lock is removed
-after app lock was turned on, the app turns the lock off rather than shutting the owner out;
-removing a screen lock requires its current PIN, so this gives nobody new access.
+unlocked phone, but the database itself is not encrypted.
 
 ## Design
 
@@ -110,7 +114,7 @@ app/src/main/java/app/draupnir/
 ├── data/         Room database, DAOs, DataStore settings, repository, default data
 ├── domain/       Pure Kotlin: money parsing/formatting, enums, date helpers
 ├── di/           Koin module
-├── security/     App lock state and the system fingerprint/screen lock prompt
+├── security/     App lock: passcode hashing, wrong-guess delays, fingerprint key and prompt
 └── ui/           Compose screens, one package per feature
     ├── theme/    Colours, type, motion and shapes: the only place they are defined
     ├── design/   Shared building blocks: screens, lists, controls, glass, sheets, alerts

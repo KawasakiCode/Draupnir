@@ -159,7 +159,7 @@ fun OnboardingScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
                     Feature(Icons.Rounded.WifiOff, Color(0xFF34C759), "Private by design", "No account, no cloud and no internet permission. Everything stays on this phone.")
                     Feature(Icons.Rounded.Insights, Color(0xFF007AFF), "See where it goes", "Your own categories and names, added up by month, year or all time.")
-                    Feature(Icons.Rounded.Lock, Color(0xFFFF9500), "Locked and backed up", "Fingerprint lock and encrypted backup files that only you can open.")
+                    Feature(Icons.Rounded.Lock, Color(0xFFFF9500), "Locked and backed up", "A PIN or password with fingerprint unlock, and encrypted backups only you can open.")
                 }
                 Section(footer = "All amounts use one currency. You can change the symbol later, but amounts are not converted.") {
                     PickerRow(

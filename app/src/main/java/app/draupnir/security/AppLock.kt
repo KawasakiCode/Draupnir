@@ -13,8 +13,8 @@ enum class LockTimeout(val label: String, val millis: Long) {
 }
 
 /**
- * Decides when the app is locked. It holds no secret and never sees a fingerprint or PIN:
- * Android checks those and only reports whether they matched.
+ * Decides when the app is locked. It holds no secret: [PasscodeLock] checks the passcode and
+ * Android checks fingerprints, and either then calls [unlock].
  *
  * Every new process starts locked. Whether the lock screen is actually shown also depends on
  * the user having turned app lock on, which the caller checks.
@@ -55,10 +55,7 @@ class AppLock(private val clock: () -> Long) {
         excusedUntil = clock() + EXCUSE_MILLIS
     }
 
-    /**
-     * Brackets a fingerprint or PIN prompt. On older Android versions the PIN screen is a
-     * separate activity, and leaving for it must not count as leaving the app.
-     */
+    /** Brackets the fingerprint prompt, so that it is never mistaken for leaving the app. */
     fun authenticationStarted() {
         authenticating = true
     }
@@ -67,7 +64,7 @@ class AppLock(private val clock: () -> Long) {
         authenticating = false
     }
 
-    /** Only call after Android reported a successful fingerprint, face or screen lock check. */
+    /** Only call after the right passcode or a matching fingerprint. */
     fun unlock() {
         _locked.value = false
     }

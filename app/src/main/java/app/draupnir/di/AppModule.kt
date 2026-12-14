@@ -9,7 +9,10 @@ import app.draupnir.data.LedgerRepository
 import app.draupnir.ui.backup.BackupViewModel
 import app.draupnir.data.db.AppDatabase
 import app.draupnir.data.prefs.SettingsRepository
+import app.draupnir.data.AppReset
 import app.draupnir.security.AppLock
+import app.draupnir.security.BiometricKey
+import app.draupnir.security.PasscodeLock
 import app.draupnir.ui.design.AmountPrivacyOverride
 import app.draupnir.ui.accounts.AccountsViewModel
 import app.draupnir.ui.budgets.BudgetsViewModel
@@ -39,6 +42,9 @@ val appModule = module {
     single { AutoBackupRunner(androidContext(), get(), get(), get()) }
     single { AutoBackupScheduler(androidContext()) }
     single { AppLock { SystemClock.elapsedRealtime() } }
+    single { BiometricKey() }
+    single { PasscodeLock(get(), get()) }
+    single { AppReset(get(), get(), get()) }
     single { AmountPrivacyOverride() }
     viewModelOf(::BackupViewModel)
     viewModel { AutoBackupViewModel(androidContext(), get(), get(), get(), get()) }

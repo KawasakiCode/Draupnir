@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -165,6 +166,14 @@ fun FinanceAppRoot(onboardingDone: Boolean, amountPrivacy: AmountPrivacy) {
     val pager = rememberPagerState { Tab.entries.size }
     val scope = rememberCoroutineScope()
     val openTab: (Tab) -> Unit = { tab -> scope.launch { pager.animateScrollToPage(tab.ordinal, animationSpec = Motion.smooth()) } }
+
+    // Erasing everything, from Settings or from "Forgot PIN?" on the lock screen, undoes
+    // setup: go back to the welcome screen with nothing left behind it.
+    LaunchedEffect(onboardingDone) {
+        if (!onboardingDone && navController.currentDestination?.hasRoute(OnboardingRoute::class) == false) {
+            navController.navigate(OnboardingRoute) { popUpTo(navController.graph.id) { inclusive = true } }
+        }
+    }
 
     // The eye button on Home can override the saved choice until the app is closed.
     val override by koinInject<AmountPrivacyOverride>().value.collectAsState()

@@ -19,9 +19,9 @@ excluded from Android's cloud backup and device-to-device transfer.
 
 ## Permissions
 
-- **Biometrics and fingerprint:** only used if you turn on App Lock. Android checks your
-  fingerprint, face or screen lock and tells the app only whether it matched. The app never
-  sees or stores them.
+- **Biometrics and fingerprint:** only used if you turn on fingerprint unlock in App Lock.
+  Android checks your fingerprint and tells the app only whether it matched. The app never
+  sees or stores it.
 - **Run at startup and keep awake:** only used for automatic backups, so a scheduled backup
   can run after a restart and finish once started.
 
