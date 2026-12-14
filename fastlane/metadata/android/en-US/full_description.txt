@@ -20,6 +20,7 @@ SAFE AND PRIVATE
 • Encrypted backup files protected by a password only you know
 • Automatic backups to a folder you choose, daily to yearly
 • Restore on a new phone from a backup file
+• Export your transactions as a CSV file for any spreadsheet
 
 THOUGHTFUL DESIGN
 • Clean, calm interface in light and dark

@@ -33,11 +33,11 @@ A private, offline personal finance tracker for Android.
     first-launch screen); import previews the backup and warns before replacing everything
   - automatic backups to a chosen folder daily, weekly, monthly, every 3 months or yearly,
     keeping the newest 5
+- CSV export of every transaction for Excel, Google Sheets or Numbers: ISO dates, plain
+  decimal amounts with spending negative, UTF-8 with a byte order mark
 - App lock with its own PIN (4 to 8 digits) or password, and optional fingerprint unlock: locks
   immediately or after 30 seconds, 1 minute or 5 minutes in the background, and hides the
   app's preview in recent apps (Android 13+)
-
-Planned next: CSV export.
 
 ## App lock
 

@@ -41,6 +41,17 @@ class BackupManager(
         }
     }
 
+    /** Writes every transaction as a readable, unencrypted CSV file. Returns how many. */
+    suspend fun exportCsvTo(uri: Uri): Int {
+        val snapshot = repo.snapshot()
+        val text = CsvExport.transactions(snapshot, settings.settings.first().currencyCode)
+        withContext(Dispatchers.IO) {
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("Couldn't open the file for writing.")
+            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        }
+        return snapshot.transactions.size
+    }
+
     /** Cheap check of the file header, so a wrong file is reported before asking for a password. */
     suspend fun looksLikeBackup(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         runCatching {

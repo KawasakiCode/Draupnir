@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -40,6 +41,7 @@ import app.draupnir.backup.NotABackupException
 import app.draupnir.backup.UnsupportedBackupException
 import app.draupnir.backup.WrongPasswordException
 import app.draupnir.backup.summary
+import app.draupnir.backup.CsvExport
 import app.draupnir.security.rememberPickerLauncher
 import app.draupnir.ui.design.ActionStyle
 import app.draupnir.ui.design.AlertAction
@@ -87,6 +89,23 @@ class BackupViewModel(private val manager: BackupManager) : ViewModel() {
                 "Backup saved. Keep the password safe: it's the only way to open it."
             } catch (e: Exception) {
                 "Couldn't save the backup: ${e.message ?: "unknown error"}"
+            }
+            busy = null
+        }
+    }
+
+    // ---- CSV ----
+    val suggestedCsvName: String get() = CsvExport.fileName()
+
+    fun exportCsv(uri: Uri?) {
+        if (uri == null) return
+        viewModelScope.launch {
+            busy = "Exporting…"
+            message = try {
+                val count = manager.exportCsvTo(uri)
+                "Exported $count transaction${if (count == 1) "" else "s"}."
+            } catch (e: Exception) {
+                "Couldn't export: ${e.message ?: "unknown error"}"
             }
             busy = null
         }
@@ -292,6 +311,7 @@ fun BackupScreen(
         ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { vm.export(it) }
     val pickImport = rememberImportPicker(vm)
+    val createCsv = rememberPickerLauncher(ActivityResultContracts.CreateDocument("text/csv")) { vm.exportCsv(it) }
 
     LaunchedEffect(vm.message) {
         vm.message?.let {
@@ -331,6 +351,21 @@ fun BackupScreen(
                     leading = { IconTile(Icons.Rounded.Upload, Color(0xFFFF9500)) },
                     chevron = true,
                     onClick = pickImport,
+                )
+            }
+        }
+        item {
+            Section(
+                header = "Spreadsheet",
+                footer = "Every transaction in a file that Excel, Google Sheets or Numbers can open. " +
+                    "It is not encrypted: anyone who gets the file can read it.",
+                separatorInset = IconRowInset,
+            ) {
+                ListRow(
+                    "Export as CSV",
+                    leading = { IconTile(Icons.Rounded.TableChart, Color(0xFF34C759)) },
+                    chevron = true,
+                    onClick = { createCsv.launch(vm.suggestedCsvName) },
                 )
             }
         }
