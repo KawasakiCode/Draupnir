@@ -1,43 +1,74 @@
-# Draupnir
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="112" alt="Draupnir app icon: a white wallet on blue">
+</p>
 
-A private, offline personal finance tracker for Android.
+<h1 align="center">Draupnir</h1>
 
-- **Offline by design.** The app has no internet permission. Your data never leaves your phone.
+<p align="center">A private, offline money tracker for Android.</p>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="24%" alt="Home: net worth, this month and budgets">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="24%" alt="Activity: transactions grouped by day">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="24%" alt="Reports: spending by category">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="24%" alt="Budgets: monthly limits with warning colours">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="24%" alt="Adding a transaction">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="24%" alt="The lock screen with a PIN pad">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="24%" alt="Home in dark mode">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="24%" alt="Reports in dark mode">
+</p>
+
+- **Offline by design.** The app has no internet permission, so your data cannot leave your phone
+  unless you export it yourself.
 - **No account, no cloud, no ads, no tracking.**
 - **Free and open source** under the [GPLv3](LICENSE).
 
-> Status: 1.0.0, the first store release.
+Named after Odin's gold ring in Norse myth, which every ninth night drops eight new rings as
+heavy as itself.
 
-## Features (prototype)
+## Install
 
-- First-run setup: choose your currency and create your first account, optionally with sample data
-- Accounts with live balances and net worth
-- Expenses, income and transfers between accounts
+Download the newest `.apk` from [Releases](https://github.com/KawasakiCode/Draupnir/releases) and
+open it on your phone. Android asks once for permission to install apps from your browser or
+file manager. Newer versions install over the old one and keep your data.
+
+Needs Android 8.0 or later.
+
+## Features
+
+**Track**
+
+- Expenses, income and transfers between accounts, with live balances and net worth
 - Your own categories: create, rename, pick any emoji and colour, hide or delete, even mid-entry
-- Every transaction has a name (e.g. "Monster"); known names are suggested and remember their category
-- Transaction list by month, grouped by day, with search
-- Monthly budgets per category, with bars that warn at a percentage you choose, and a "safe to spend per day" figure
-- Reports for a month, a year or all time:
-  - spending by category (donut), or by name: same names are added up, with their share of
-    their category and of all spending
-  - tap a category to see the names inside it, or a name to see its total, count, average and
-    transactions
-  - income vs expenses over time
-- Light and dark appearance in an Apple-inspired design with Liquid Glass bars, sheets and alerts
-- Currency relabeling (changes the symbol only, never converts amounts)
-- Subscriptions, salaries and savings transfers that record themselves: weekly, monthly,
-  quarterly or yearly. They are added when the app opens, each on its own date, so nothing
-  runs in the background. Any category can be marked as repeating
-- Encrypted backups:
-  - export to any location the system file picker offers, import on any phone (also from the
-    first-launch screen); import previews the backup and warns before replacing everything
-  - automatic backups to a chosen folder daily, weekly, monthly, every 3 months or yearly,
-    keeping the newest 5
-- CSV export of every transaction for Excel, Google Sheets or Numbers: ISO dates, plain
-  decimal amounts with spending negative, UTF-8 with a byte order mark
-- App lock with its own PIN (4 to 8 digits) or password, and optional fingerprint unlock: locks
-  immediately or after 30 seconds, 1 minute or 5 minutes in the background, and hides the
-  app's preview in recent apps (Android 13+)
+- Names on every transaction: known ones are suggested and remember their category
+- Transactions by month, grouped by day, with search
+- Subscriptions, salaries and savings transfers that record themselves weekly, monthly, quarterly
+  or yearly. They are added when the app opens, each on its own date, so nothing runs in the
+  background for them
+
+**Understand**
+
+- Monthly budgets per category, with a "safe to spend per day" figure. Bars turn amber at a
+  percentage you choose (85% by default) and red when the limit is reached
+- Reports for a month, a year or all time, by category or by name. Tap a category for the names
+  inside it, or a name for its total, count, average and transactions
+- Income and spending side by side over the last months
+
+**Protect**
+
+- App lock with its own PIN or password, optional fingerprint unlock, and a choice of how soon it
+  locks after you leave
+- Amounts that can be blurred, all of them or only the totals, with an eye button on Home to hide
+  or show them quickly
+- Encrypted backups to any place you choose, by hand or automatically from daily to yearly
+- CSV export of every transaction for Excel, Google Sheets or Numbers
+
+**Make it yours**
+
+- Light and dark appearance in an Apple-inspired design with glass bars, sheets and alerts
+- Any currency. One at a time: changing it changes the symbol and never converts amounts
+- Optional sample data on first launch, to look around before typing anything in
 
 ## App lock
 
@@ -53,7 +84,8 @@ added to or removed from the phone. Someone who knows the phone's PIN and adds t
 finger therefore still needs the app's passcode. The app never sees a fingerprint.
 
 The lock is a gate in the user interface, not encryption: it stops someone who picks up an
-unlocked phone, but the database itself is not encrypted.
+unlocked phone, but the database itself is not encrypted. With the lock on, the app's preview in
+the recent apps list is hidden on Android 13 and later.
 
 ## Design
 
@@ -73,7 +105,7 @@ once under `ui/theme` and `ui/design`, and screens only combine those pieces:
   [backdrop](https://github.com/Kyant0/AndroidLiquidGlass) library. Blur needs Android 12 and
   the lens needs Android 13; older phones get a frosted tint instead.
 
-## Backup file format
+## Backups and exports
 
 Backups (`.draupnir`; older ones `.ftbackup`) are encrypted with a password that is never stored in the file:
 
@@ -87,12 +119,15 @@ as GCM associated data. The plaintext is gzip-compressed JSON (`BackupFile` in
 [`backup/BackupFormat.kt`](app/src/main/java/app/draupnir/backup/BackupFormat.kt)). Anyone
 with the password can decrypt a backup with standard tools; without it, nobody can.
 
+Automatic backups keep the newest five files in the chosen folder. CSV files are plain text, not
+encrypted, and cannot be imported: dates are ISO, amounts use a dot, and spending is negative.
+
 ## Tech stack
 
 Kotlin · Jetpack Compose · Room · DataStore · Koin · Navigation Compose · Coroutines/Flow ·
 backdrop (Liquid Glass) · Inter (SIL Open Font License)
 
-Every dependency is open source and works offline (F-Droid compatible).
+Every dependency is open source and works offline.
 
 ## Building
 
@@ -127,7 +162,7 @@ Pillow and NumPy) writes the launcher icon layers in `app/src/main/res/drawable/
 `fastlane/metadata/android/en-US/images/`. Change them in the script, not in the generated
 files.
 
-Publishing, signing and the store listing are described in [RELEASING.md](RELEASING.md).
+Publishing, signing, GitHub releases and the store listing are described in [RELEASING.md](RELEASING.md).
 The app's privacy policy is in [PRIVACY.md](PRIVACY.md).
 
 Money is always stored as `Long` minor units (cents). Never use `Float`/`Double` for amounts.
