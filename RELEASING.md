@@ -41,6 +41,43 @@ key update it in place and keep your data. A build from the Play Store is signed
 Google's key instead, so switching between the two means uninstalling, which erases the
 app's data: make a backup first.
 
+## Publishing on GitHub
+
+Pushing a version tag runs `.github/workflows/release.yml`. It runs the tests, builds and signs
+the APK, and publishes it with its SHA-256 checksum as a GitHub release, using the changelog as
+the release notes.
+
+### Once: add the signing key
+
+In the repository on GitHub, open Settings → Secrets and variables → Actions and add four
+repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `KEYSTORE_BASE64` | the `.jks` file as Base64 text |
+| `KEYSTORE_PASSWORD` | `storePassword` from `keystore.properties` |
+| `KEY_ALIAS` | `keyAlias` from `keystore.properties` |
+| `KEY_PASSWORD` | `keyPassword` from `keystore.properties` |
+
+This PowerShell command copies the first one to the clipboard without showing it:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:/path/to/financetracker-upload.jks")) | Set-Clipboard
+```
+
+GitHub encrypts secrets and hides them in logs, but anyone who can push to the repository can
+write a workflow that uses them. Give write access only to people you trust with the key.
+
+### Every release
+
+1. Do steps 1 to 3 of "Building a release", commit and push.
+2. Tag that commit with the `versionName` and push the tag:
+   `git tag v1.0.0` and then `git push origin v1.0.0`.
+
+The workflow stops with an error if the tag and `versionName` differ, the changelog is missing
+or a secret is not set. Fix a secret and use "Re-run jobs" on the Actions page; for the other two,
+fix the file, then delete the tag and push it again on the new commit.
+
 ## The privacy policy
 
 `PRIVACY.md` is the single copy. The build bundles it into the app, where Settings → Privacy
@@ -59,7 +96,7 @@ Everything Play asks for is in `fastlane/metadata/android/en-US/`:
 | Full description (4000) | `full_description.txt` |
 | App icon, 512 × 512 | `images/icon.png` |
 | Feature graphic, 1024 × 500 | `images/featureGraphic.png` |
-| Phone screenshots | `images/phoneScreenshots/1.png` … `6.png` |
+| Phone screenshots | `images/phoneScreenshots/1.png` … `8.png` |
 | Release notes | `changelogs/<versionCode>.txt` |
 
 The icon and feature graphic come from `python tools/make_store_art.py`.
